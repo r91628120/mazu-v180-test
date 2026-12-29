@@ -30,7 +30,7 @@
     const d = dialog();
     const p = preview;
     const storyCount = p.backup.pilgrimageStories?.length || 0;
-    const annualSummary = [4,5].includes(p.backup.version) ? `<div><dt>年度快照</dt><dd>預計新增 ${p.addedArchives || 0} 筆</dd></div>` : '';
+    const annualSummary = [4,5,6].includes(p.backup.version) ? `<div><dt>年度快照</dt><dd>預計新增 ${p.addedArchives || 0} 筆</dd></div>` : '';
     d.innerHTML = `<h2>確認匯入備份</h2><div class="info-body"><p><strong>${esc(filename)}</strong></p><dl class="backup-summary"><div><dt>備份日期</dt><dd>${esc(p.backup.exportedAt || '未提供')}</dd></div><div><dt>備份類型</dt><dd>${p.backup.type === 'journey' ? '單次旅程' : '完整資料'}</dd></div><div><dt>格式版本</dt><dd>v${p.backup.version}</dd></div><div><dt>旅程／打卡</dt><dd>${p.backup.journeys.length}／${p.backup.visits.length}</dd></div><div><dt>照片／證書</dt><dd>${p.photoCount}／${p.backup.certificates.length}</dd></div><div><dt>朝聖故事／照片</dt><dd>${storyCount}／${p.storyPhotoCount || 0}</dd></div>${annualSummary}<div><dt>重複／衝突</dt><dd>${p.duplicates}／${p.conflicts}</dd></div><div><dt>預計新增</dt><dd>${p.addedJourneys} 旅程、${p.addedVisits} 打卡、${p.addedCertificates} 證書、${p.addedStories || 0} 個年度故事</dd></div></dl><p class="backup-safety">匯入採非破壞性合併；相同 ID 的旅程或同年度朝聖故事都不會覆蓋，亦不會清除任何現有資料。</p>${p.allowRestoreActive ? '<label class="restore-active"><input type="checkbox" id="restoreActiveJourney"> 此裝置尚無巡禮資料，恢復備份中的進行中旅程</label>' : ''}</div><button type="button" class="journey-button primary" data-confirm-import>確認匯入</button><button type="button" class="secondary" data-close-journey>取消</button>`;
     const storyConflicts = (p.storyDecisions || []).filter(item => item.status === 'conflict');
     const annualConflicts = (p.annualDecisions || []).filter(item => item.status === 'conflict');
@@ -122,12 +122,13 @@
     if (!host || !store?.editingTestGate() || document.getElementById('annualAlbumManagement')) return;
     const section = document.createElement('section');
     section.className = 'service-section'; section.id = 'annualAlbumManagement';
-    section.innerHTML = '<h3>🗂️ 年度巡禮紀念冊管理</h3><p class="muted">選擇年度並確認後，才會刪除該年度紀念冊。</p><label for="annualAlbumYear">選擇年度</label> <select id="annualAlbumYear" aria-label="選擇年度紀念冊"></select> <button type="button" class="journey-button" data-album-delete>刪除指定年度紀念冊</button><p data-album-empty hidden>目前沒有可管理的年度紀念冊。</p><button type="button" class="journey-button" data-album-recreate hidden>重新建立今年的年度紀念冊</button><p role="status" aria-live="polite" data-album-result></p>';
+    section.innerHTML = '<h3>🗂️ 年度巡禮紀念冊管理</h3><div class="annual-management-group"><h4>刪除年度紀念冊</h4><p class="muted">選擇年度並確認後，才會刪除該年度紀念冊。</p><label for="annualAlbumYear">選擇年度</label><select id="annualAlbumYear" aria-label="選擇年度紀念冊"></select><button type="button" class="journey-button" data-album-delete>刪除指定年度紀念冊</button><p data-album-empty hidden>目前沒有可管理的年度紀念冊。</p><button type="button" class="journey-button" data-album-recreate hidden>重新建立今年的年度紀念冊</button></div><p role="status" aria-live="polite" data-album-result></p>';
     host.closest('.service-section').after(section);
     const select = section.querySelector('#annualAlbumYear'), action = section.querySelector('[data-album-delete]');
     const recreate = section.querySelector('[data-album-recreate]'), message = section.querySelector('[data-album-result]');
     const uncertainBox=document.createElement('div');
-    uncertainBox.innerHTML='<h4>待確認年度的打卡</h4><p>原始時間與照片會保留；選擇打卡並確認其所屬年度。</p><label>選擇打卡 <select data-uncertain-visit></select></label><label>所屬年度 <input data-uncertain-year inputmode="numeric" maxlength="4"></label><button type="button" class="journey-button" data-uncertain-confirm>確認打卡年度</button><p data-uncertain-empty>目前沒有待確認年度的打卡。</p>';
+    uncertainBox.className='annual-management-group';
+    uncertainBox.innerHTML='<h4>待確認年度的打卡</h4><p data-uncertain-empty>目前沒有待確認年度的打卡</p><div data-uncertain-fields hidden><p>原始時間與照片會保留；選擇打卡並確認其所屬年度。</p><label>選擇打卡<select data-uncertain-visit></select></label><label>所屬年度<input data-uncertain-year inputmode="numeric" maxlength="4" placeholder="請輸入四位數年度"></label><button type="button" class="journey-button" data-uncertain-confirm>確認打卡年度</button></div>';
     section.append(uncertainBox);
     const uncertainSelect=uncertainBox.querySelector('[data-uncertain-visit]'), uncertainYear=uncertainBox.querySelector('[data-uncertain-year]'), uncertainButton=uncertainBox.querySelector('[data-uncertain-confirm]');
     async function refresh() {
@@ -145,9 +146,12 @@
       const historyOK=!history || known(history,['key','kind','schemaVersion','year','deletedAt','recreatedAt']) && history.kind==='annual-recreated' && history.schemaVersion===1 && history.year===currentYear && validDate(history.deletedAt) && validDate(history.recreatedAt);
       recreate.hidden=!(markerOK && historyOK && (!clock || clock.highestYear===currentYear) && !rows.some(row=>row.key===`pilgrimage-story:${currentYear}` || row.key===`annual-archive:${currentYear}`));
       const pending=visitRows.filter(row=>row?.annualTimeUncertain===true && row.verified===true && !row.deleted);
+      const selectedVisit=uncertainSelect.value;
       uncertainSelect.replaceChildren(...pending.map(row=>new Option(`${row.templeId||row.id}・${row.time||'原始時間未提供'}`,row.key)));
+      if (pending.some(row=>row.key===selectedVisit)) uncertainSelect.value=selectedVisit;
       uncertainSelect.disabled=uncertainButton.disabled=!pending.length;
       uncertainBox.querySelector('[data-uncertain-empty]').hidden=Boolean(pending.length);
+      uncertainBox.querySelector('[data-uncertain-fields]').hidden=!pending.length;
     }
     action.addEventListener('click', async () => {
       const year = Number(select.value);

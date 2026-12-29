@@ -7,7 +7,7 @@
   const validTransform = t => Boolean(t && typeof t === 'object' && !Array.isArray(t) &&
     Object.keys(t).every(key => ['x','y','scale'].includes(key)) &&
     Number.isFinite(t.x) && t.x >= -80 && t.x <= 80 && Number.isFinite(t.y) && t.y >= -80 && t.y <= 80 &&
-    Number.isFinite(t.scale) && t.scale >= 1 && t.scale <= 4);
+    Number.isFinite(t.scale) && t.scale >= 0.01 && t.scale <= 4);
   const image = src => new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -24,6 +24,7 @@
       const c = canvas.getContext('2d');
       c.clearRect(0, 0, 1024, 1024);
       c.save(); c.beginPath(); c.arc(512, 505, 295, 0, Math.PI * 2); c.clip();
+      c.fillStyle = '#f4e0c4'; c.fillRect(217, 210, 590, 590);
       const scale = Math.max(590 / person.width, 590 / person.height) * transform.scale;
       const w = person.width * scale, h = person.height * scale;
       c.drawImage(person, 512 - w / 2 + transform.x * 5.9, 505 - h / 2 + transform.y * 5.9, w, h);
@@ -35,8 +36,12 @@
     const token = ++renderId;
     const years = await store.listYears();
     const current = window.mazuJourneys.taiwanYear();
-    if (!years.includes(current)) years.unshift(current);
-    if (!years.includes(year)) year = current;
+    if (!years.length) {
+      archived = null;
+      section.innerHTML = '<h3>第36枚・相遇紀念章</h3><p>珍藏這一年，與媽祖同行的美好回憶。</p><p>尚無可顯示的年度紀念冊。</p>';
+      return;
+    }
+    if (!years.includes(year)) year = years.includes(current) ? current : years[0];
     const [snapshot, draft, deleted] = await Promise.all([
       store.get(year), window.mazuJourneys.getPilgrimageStory(year), store.isDeleted(year)
     ]);
@@ -76,7 +81,7 @@
     const selected = year;
     const data = await store.getStampDraft(selected);
     const dialog = document.createElement('dialog'); dialog.className = 'encounter-dialog';
-    dialog.innerHTML = '<h2>調整相遇章照片</h2><p>使用遇見照片；拖曳或雙指縮放，首頁構圖不會改變。</p><canvas width="1024" height="1024" aria-label="圓形照片裁切預覽"></canvas><div class="encounter-controls"><button type="button" data-zoom="-0.1">縮小</button><output>100%</output><button type="button" data-zoom="0.1">放大</button><button type="button" data-reset>恢復預設</button></div><div class="encounter-controls"><button type="button" data-save>儲存構圖</button><button type="button" data-cancel>取消</button></div><p role="status"></p>';
+    dialog.innerHTML = '<h2>調整相遇章照片</h2><p>使用遇見照片；拖曳或雙指縮放，首頁構圖不會改變。</p><canvas width="1024" height="1024" aria-label="圓形照片裁切預覽"></canvas><div class="encounter-controls"><button type="button" data-zoom="-0.1">縮小</button><output>100%</output><button type="button" data-zoom="0.1">放大</button><button type="button" data-fit>適合相框</button><button type="button" data-reset>恢復預設</button></div><div class="encounter-controls"><button type="button" data-save>儲存構圖</button><button type="button" data-cancel>取消</button></div><p role="status"></p>';
     document.body.append(dialog);
     const canvas = dialog.querySelector('canvas'), output = dialog.querySelector('output'), status = dialog.querySelector('[role=status]');
     const transform = {...data.transform}, pointers = new Map();
@@ -94,7 +99,12 @@
       const button = e.target.closest('button'); if (!button || busy) return;
       if (button.hasAttribute('data-cancel')) return dialog.close();
       if (button.hasAttribute('data-reset')) Object.assign(transform, {x:0,y:0,scale:1});
-      if (button.hasAttribute('data-zoom')) transform.scale = clamp(transform.scale + Number(button.dataset.zoom), 1, 4);
+      if (button.hasAttribute('data-fit')) {
+        const url=URL.createObjectURL(data.photo);
+        try { const person=await image(url); Object.assign(transform,{x:0,y:0,scale:clamp(Math.min(person.width/person.height,person.height/person.width)/Math.SQRT2,0.01,4)}); }
+        finally { URL.revokeObjectURL(url); }
+      }
+      if (button.hasAttribute('data-zoom')) transform.scale = clamp(transform.scale + Number(button.dataset.zoom), 0.01, 4);
       if (button.hasAttribute('data-save')) {
         busy = true; button.disabled = true;
         try { await store.saveStampTransform(selected, transform, data.revision); dialog.close(); await refresh(); }
@@ -111,7 +121,7 @@
     canvas.addEventListener('pointermove', e => {
       if (!pointers.has(e.pointerId) || busy) return;
       e.preventDefault(); pointers.set(e.pointerId, {x:e.clientX,y:e.clientY});
-      if (pointers.size >= 2 && pinch?.distance) { const [a,b] = [...pointers.values()]; transform.scale = clamp(pinch.scale * Math.hypot(a.x-b.x,a.y-b.y) / pinch.distance, 1, 4); }
+      if (pointers.size >= 2 && pinch?.distance) { const [a,b] = [...pointers.values()]; transform.scale = clamp(pinch.scale * Math.hypot(a.x-b.x,a.y-b.y) / pinch.distance, 0.01, 4); }
       else if (pointers.size === 1 && start) { transform.x = clamp(start.value.x + (e.clientX-start.x)/start.rect.width*100, -80, 80); transform.y = clamp(start.value.y + (e.clientY-start.y)/start.rect.height*100, -80, 80); }
       render();
     });
@@ -148,4 +158,5 @@
     refresh().catch(() => { section.textContent = '暫時無法讀取年度相遇紀念章。'; });
   }, {once:true});
   window.addEventListener('mazu-pilgrimage-story-changed', () => refresh().catch(() => {}));
+  window.addEventListener('mazu-annual-archive-checked', () => refresh().catch(() => {}));
 })();

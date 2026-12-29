@@ -53,9 +53,15 @@
   }
 
   function setPhotoTransform(image, transform) {
+    if (!image) return;
     image.style.setProperty('--story-x', `${transform?.x || 0}%`);
     image.style.setProperty('--story-y', `${transform?.y || 0}%`);
     image.style.setProperty('--story-scale', String(transform?.scale || 1));
+    const board=image.closest('.story-board');
+    if (image.naturalWidth && image.naturalHeight && board?.clientWidth && board?.clientHeight) {
+      const w=board.clientWidth/image.naturalWidth, h=board.clientHeight/image.naturalHeight;
+      image.style.setProperty('--story-cover', String(Math.max(w,h)/Math.min(w,h)));
+    }
   }
 
   function renderSummary() {
@@ -92,6 +98,7 @@
           const url = URL.createObjectURL(entry.photo);
           boardUrls.push(url);
           image.src = url;
+          image.onload = () => setPhotoTransform(image, story?.[side]?.transform);
           image.alt = imageAlt(side);
           setPhotoTransform(image, entry.transform);
         } else {
@@ -144,7 +151,7 @@
     const root = storyRoot(), store = window.mazuAnnualArchiveStore;
     if (!root || !store?.editingTestGate()) return;
     const years = await store.listYears();
-    if (!years.includes(storyYear)) years.unshift(storyYear);
+    if (story && !years.includes(storyYear)) years.unshift(storyYear);
     const section = document.createElement('div');
     section.dataset.annualControls = '';
     const label = document.createElement('label');
@@ -228,6 +235,7 @@
         previewBlob = draft.photo;
         previewUrl = URL.createObjectURL(draft.photo);
         image.src = previewUrl;
+        image.onload = () => { if (dialog?.open) applyEditorTransform(); };
       } else image.removeAttribute('src');
     }
     image.hidden = !draft.photo;
@@ -269,8 +277,19 @@
       if (target.hasAttribute('data-story-source')) $(`[data-story-file="${target.dataset.storySource}"]`, dialog)?.click();
       if (target.hasAttribute('data-story-zoom')) {
         if (!draft?.photo || draft.busy) return;
-        draft.transform.scale = clamp(draft.transform.scale + Number(target.dataset.storyZoom), 1, 4);
+        draft.transform.scale = clamp(draft.transform.scale + Number(target.dataset.storyZoom), 0.01, 4);
         applyEditorTransform();
+      }
+      if (target.hasAttribute('data-story-reset') && draft?.photo && !draft.busy) {
+        draft.transform = defaultTransform(); applyEditorTransform();
+      }
+      if (target.hasAttribute('data-story-fit') && draft?.photo && !draft.busy) {
+        const image=$('[data-story-editor-image]', dialog), board=$('[data-story-editor-preview]', dialog);
+        if (image.naturalWidth && image.naturalHeight && board.clientWidth && board.clientHeight) {
+          const w=board.clientWidth, h=board.clientHeight, cover=Math.max(w/image.naturalWidth,h/image.naturalHeight);
+          draft.transform={x:draft.side==='departure'?-22:22,y:-13,scale:clamp(Math.min(w*.33/(image.naturalWidth*cover),h*.33/(image.naturalHeight*cover)),0.01,4)};
+          applyEditorTransform();
+        }
       }
       if (target.hasAttribute('data-story-delete')) deletePhoto();
     });
@@ -312,6 +331,10 @@
       busy: false
     };
     dialog.innerHTML = `<form class="story-editor-form" data-story-editor-form><div class="story-editor-head"><div><h2 id="pilgrimageStoryEditorTitle">${config.name}・我的朝聖照片</h2><p>照片僅保存在這台裝置。可拍照或從相簿選擇，再用拖曳、雙指縮放或按鈕調整。</p></div><button type="button" class="story-editor-close" data-story-cancel aria-label="取消並關閉">×</button></div><div class="story-editor-preview story-board" data-story-editor-preview aria-label="照片裁切預覽區，可拖曳或雙指縮放"><img class="story-template" src="./assets/pilgrimage-story/pilgrimage-story-template.webp" alt=""><div class="story-photo ${side}" hidden><img data-story-editor-image alt="${config.action}預覽" hidden></div><img class="story-template-tape" src="./assets/pilgrimage-story/pilgrimage-story-template.webp" alt=""></div><div class="story-zoom" aria-label="照片縮放控制"><button type="button" data-story-zoom="-0.1" aria-label="縮小照片">−</button><output data-story-zoom-output aria-live="polite">100%</output><button type="button" data-story-zoom="0.1" aria-label="放大照片">＋</button></div><p class="story-gesture-help">可用一指拖曳照片、雙指縮放；也可使用放大或縮小按鈕。</p><div class="story-source-actions"><button type="button" data-story-source="camera">📷 立即拍照</button><button type="button" data-story-source="album">🖼️ 從相簿選擇</button></div><input class="story-file-input" type="file" accept="image/*" capture="environment" data-story-file="camera" tabindex="-1"><input class="story-file-input" type="file" accept="image/*" data-story-file="album" tabindex="-1"><fieldset class="story-mood-fieldset"><legend>現在的心情（選填）</legend><div class="story-moods">${moodControls(side)}</div></fieldset><label class="story-reflection-label">${config.reflectionLabel}<textarea data-story-reflection rows="4" maxlength="1000" aria-describedby="storyCharacterCount"></textarea></label><p id="storyCharacterCount" class="story-character-count" data-story-character-count>0／1000 字</p><p class="story-editor-status" data-story-editor-status role="status" aria-live="polite"></p><div class="story-editor-actions"><button type="submit" class="story-save" data-story-save>儲存${config.action}</button><button type="button" data-story-cancel>取消</button><button type="button" class="story-delete" data-story-delete hidden>刪除已儲存的${config.action}</button></div></form>`;
+    const zoomControls = $('[data-story-zoom-output]', dialog).parentElement;
+    const fit = document.createElement('button'); fit.type='button'; fit.dataset.storyFit=''; fit.textContent='適合相框';
+    const reset = document.createElement('button'); reset.type='button'; reset.dataset.storyReset=''; reset.textContent='恢復預設';
+    const options = document.createElement('div'); options.className='story-fit-actions'; options.append(fit,reset); zoomControls.after(options);
     const textarea = $('[data-story-reflection]', dialog);
     textarea.value = draft.reflection;
     const selectedMood = $(`input[name="storyMood"][value="${draft.mood}"]`, dialog);
@@ -393,7 +416,7 @@
     if (pointers.size >= 2 && pinchStart) {
       const [first, second] = [...pointers.values()];
       const distance = Math.hypot(first.x - second.x, first.y - second.y);
-      if (pinchStart.distance > 0) draft.transform.scale = clamp(pinchStart.scale * distance / pinchStart.distance, 1, 4);
+      if (pinchStart.distance > 0) draft.transform.scale = clamp(pinchStart.scale * distance / pinchStart.distance, 0.01, 4);
     } else if (pointers.size === 1 && dragStart) {
       draft.transform.x = clamp(dragStart.transform.x + (event.clientX - dragStart.x) / dragStart.rect.width * 100, -80, 80);
       draft.transform.y = clamp(dragStart.transform.y + (event.clientY - dragStart.y) / dragStart.rect.height * 100, -80, 80);
@@ -491,10 +514,21 @@
     if (button) openEditor(button.dataset.storyOpen, button);
   });
   window.addEventListener('pagehide', clearBoardUrls);
+  window.addEventListener('resize', () => {
+    for (const side of Object.keys(SIDES)) setPhotoTransform($(`[data-story-photo="${side}"]`, storyRoot() || document), story?.[side]?.transform);
+    if (dialog?.open && draft) applyEditorTransform();
+  });
   window.addEventListener('pageshow', event => { if (event.persisted) renderStory(); });
   window.addEventListener('mazu-pilgrimage-story-changed', async event => {
     if ((!event.detail?.restored && !event.detail?.annualChanged) || !storyYear) return;
-    try { await loadYear(storyYear); } catch {}
+    try {
+      const years=await window.mazuAnnualArchiveStore.listYears(), select=$('[data-annual-year]', storyRoot());
+      if (select) {
+        select.replaceChildren(...years.map(year=>new Option(`${year} 年`,String(year))));
+        if (!years.includes(storyYear) && years.length) storyYear=years[0];
+      }
+      if (years.includes(storyYear)) await loadYear(storyYear);
+    } catch {}
   });
   window.addEventListener('mazu-annual-archive-checked', event => {
     const pending=['awaiting-confirmation','clock-rollback','unanchored-clock','invalid-clock'].includes(event.detail?.status);

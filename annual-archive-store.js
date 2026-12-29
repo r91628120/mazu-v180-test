@@ -37,7 +37,7 @@
     !unknown(value, ['x', 'y', 'scale']) &&
     Number.isFinite(value.x) && value.x >= -80 && value.x <= 80 &&
     Number.isFinite(value.y) && value.y >= -80 && value.y <= 80 &&
-    Number.isFinite(value.scale) && value.scale >= 1 && value.scale <= 4);
+    Number.isFinite(value.scale) && value.scale >= 0.01 && value.scale <= 4);
 
   // The editor reuses the existing annual encounter Blob. It never writes a
   // snapshot; a revision check rejects changes since the editor was opened.
@@ -205,7 +205,7 @@
     return new Promise((resolve, reject) => {
       const t = database.transaction('journeyMeta', 'readonly');
       const r = t.objectStore('journeyMeta').getAll();
-      r.onsuccess = () => resolve([...new Set(r.result.filter(row => row?.kind === 'pilgrimage-story' && validYear(row.year)).map(row => row.year))].sort((a, b) => b - a));
+      r.onsuccess = () => resolve([...new Set(r.result.filter(row => (row?.kind === 'pilgrimage-story' || row?.kind === 'annual-archive') && validYear(row.year)).map(row => row.year))].sort((a, b) => b - a));
       r.onerror = () => reject(r.error);
     });
   }

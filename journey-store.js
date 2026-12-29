@@ -89,7 +89,8 @@
     row.departure === null && row.encounter === null &&
     Object.keys(row).every(key => ['key','kind','schemaVersion','year','createdAt','updatedAt','departure','encounter','systemBlank','revision'].includes(key)));
   const bounded = (value, min, max, fallback) => Number.isFinite(value) && value >= min && value <= max ? value : fallback;
-  const normalizeTransform = value => ({ x: bounded(value?.x, -80, 80, 0), y: bounded(value?.y, -80, 80, 0), scale: bounded(value?.scale, 1, 4, 1) });
+  const normalizeTransform = value => ({ x: bounded(value?.x, -80, 80, 0), y: bounded(value?.y, -80, 80, 0), scale: bounded(value?.scale, 0.01, 4, 1) });
+  const hasSmallCrop = row => [row?.departure?.transform, row?.encounter?.transform, row?.stampTransform, row?.story?.departure?.transform, row?.story?.encounter?.transform].some(value => Number.isFinite(value?.scale) && value.scale < 1);
 
   function normalizeStorySide(side, value) {
     if (value == null) return null;
@@ -413,7 +414,8 @@
     );
     const uncertainVisits = allVisits.some(row => row?.annualTimeUncertain === true || row?.annualAssignedYear != null);
     if (allVisits.some(row=>(row?.annualTimeUncertain !== undefined && typeof row.annualTimeUncertain !== 'boolean') || row?.annualAssignedYear != null && (!validStoryYear(row.annualAssignedYear) || row.annualTimeUncertain !== false))) throw new Error('年度確認資料不正確，未產生備份。');
-    const annualPresent = !journeyId && (uncertainVisits || allMeta.some(row => row?.kind === 'annual-archive' || (row?.kind === STORY_KIND && Object.prototype.hasOwnProperty.call(row, 'stampTransform')) || (typeof row?.key === 'string' && (row.key.startsWith('annual-archive:') || row.key.startsWith('annual-deleted:') || row.key.startsWith('annual-recreated:'))) || row?.key === 'annual-archive-clock' || row?.key === 'annual-archive-settings' || row?.key === ANNUAL_HOLD_KEY));
+    const smallCrop = allMeta.some(row => (row?.kind === STORY_KIND || row?.kind === 'annual-archive') && hasSmallCrop(row));
+    const annualPresent = !journeyId && (smallCrop || uncertainVisits || allMeta.some(row => row?.kind === 'annual-archive' || (row?.kind === STORY_KIND && Object.prototype.hasOwnProperty.call(row, 'stampTransform')) || (typeof row?.key === 'string' && (row.key.startsWith('annual-archive:') || row.key.startsWith('annual-deleted:') || row.key.startsWith('annual-recreated:'))) || row?.key === 'annual-archive-clock' || row?.key === 'annual-archive-settings' || row?.key === ANNUAL_HOLD_KEY));
     const annualExportTest = location.origin === 'https://r91628120.github.io' && location.pathname.startsWith('/mazu-v180-test/');
     if (annualPresent && !annualExportTest) {
       throw new Error('年度封存資料尚未納入完整備份，此次未產生備份檔，請保留此裝置資料。');
@@ -457,14 +459,14 @@
       // Verify our own output before exposing a download, including unknown fields.
       await Promise.all(annualData.stories.map(codec.decodeStory));
       await Promise.all(annualData.archives.map(codec.decodeArchive));
-      return { format: BACKUP_FORMAT, version: uncertainVisits || hold ? 5 : 4, exportedAt: new Date().toISOString(), type: 'full', database: DB, journeys: kept, visits: exportedVisits, certificates: allCertificates.filter(certificate => ids.has(certificate.journeyId)), pilgrimageStories, annualData };
+      return { format: BACKUP_FORMAT, version: smallCrop ? 6 : uncertainVisits || hold ? 5 : 4, exportedAt: new Date().toISOString(), type: 'full', database: DB, journeys: kept, visits: exportedVisits, certificates: allCertificates.filter(certificate => ids.has(certificate.journeyId)), pilgrimageStories, annualData };
     }
     return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), type: journeyId ? 'journey' : 'full', database: DB, journeys: kept, visits: exportedVisits, certificates: allCertificates.filter(certificate => ids.has(certificate.journeyId)), pilgrimageStories };
   }
 
   async function normalizeBackup(raw) {
     const v4Allowed = location.origin === 'https://r91628120.github.io' && location.pathname.startsWith('/mazu-v180-test/');
-    if (!isObject(raw) || raw.format !== BACKUP_FORMAT || ![1, 2, BACKUP_VERSION, ...(v4Allowed ? [4,5] : [])].includes(raw.version) || !Array.isArray(raw.journeys) || !Array.isArray(raw.visits)) throw new Error('備份格式不相容或內容損毀。');
+    if (!isObject(raw) || raw.format !== BACKUP_FORMAT || ![1, 2, BACKUP_VERSION, ...(v4Allowed ? [4,5,6] : [])].includes(raw.version) || !Array.isArray(raw.journeys) || !Array.isArray(raw.visits)) throw new Error('備份格式不相容或內容損毀。');
     const journeyIds = new Set();
     const journeys = raw.journeys.map(journey => {
       if (!isObject(journey) || !text(journey.id, 120) || journeyIds.has(journey.id) || !Array.isArray(journey.templeSnapshot) || !Number.isInteger(journey.targetCount) || journey.targetCount < 0 || !text(journey.name, 80)) throw new Error('旅程資料格式不正確。');
@@ -484,13 +486,14 @@
       copy.photos = await Promise.all((visit.photos || []).map(dataUrlToBlob));
       return copy;
     }));
-    if (![4,5].includes(raw.version) && visits.some(row=>row.annualTimeUncertain === true || row.annualAssignedYear != null)) throw new Error('此備份缺少年度待釐清相容標記，已停止還原。');
+    if (![4,5,6].includes(raw.version) && visits.some(row=>row.annualTimeUncertain === true || row.annualAssignedYear != null)) throw new Error('此備份缺少年度待釐清相容標記，已停止還原。');
     if (visits.some(row=>(row.annualTimeUncertain !== undefined && typeof row.annualTimeUncertain !== 'boolean') || row.annualAssignedYear != null && (!validStoryYear(row.annualAssignedYear) || row.annualTimeUncertain !== false))) throw new Error('年度確認資料不正確，已停止還原。');
     const certificates = (Array.isArray(raw.certificates) ? raw.certificates : []).map(certificate => {
       if (!isObject(certificate) || !text(certificate.journeyId, 120) || !journeyIds.has(certificate.journeyId) || (certificate.imageDataUrl && !imageData(certificate.imageDataUrl))) throw new Error('紀念證書資料格式不正確。');
       return clone(certificate);
     });
     const storyRows = raw.type === 'journey' || !Array.isArray(raw.pilgrimageStories) ? [] : raw.pilgrimageStories;
+    if (raw.version !== 6 && storyRows.some(hasSmallCrop)) throw new Error('備份包含需要新版格式的照片構圖，已停止還原。');
     const storyKeys = new Set();
     let pilgrimageStories = await Promise.all(storyRows.map(async story => {
       const normalized = await normalizeBackupStory(story);
@@ -499,7 +502,7 @@
       return normalized;
     }));
     let annualData = null;
-    if ([4,5].includes(raw.version)) {
+    if ([4,5,6].includes(raw.version)) {
       const codec = window.mazuAnnualBackupCodec, annual = raw.annualData;
       if (raw.type !== 'full' || !codec || !isObject(annual) || annual.schemaVersion !== 1 || !Array.isArray(annual.stories) || !Array.isArray(annual.archives) || !Object.prototype.hasOwnProperty.call(annual, 'settings') || !Object.prototype.hasOwnProperty.call(annual, 'clock')) throw new Error('年度備份資料格式不正確。');
       if (Object.keys(annual).some(key => !['archives','clock','schemaVersion','settings','stories','markers','uncertainVisitSemantics','baselineHold'].includes(key)) || (annual.markers !== undefined && !Array.isArray(annual.markers)) || (annual.uncertainVisitSemantics !== undefined && annual.uncertainVisitSemantics !== 1)) throw new Error('年度備份包含無法還原的欄位。');
@@ -507,6 +510,7 @@
       if (visits.some(row=>row.annualTimeUncertain === true || row.annualAssignedYear != null) && annual.uncertainVisitSemantics !== 1) throw new Error('備份缺少年度待釐清相容標記。');
       const stories = await Promise.all(annual.stories.map(codec.decodeStory));
       const archives = await Promise.all(annual.archives.map(codec.decodeArchive));
+      if (raw.version !== 6 && [...stories,...archives].some(hasSmallCrop)) throw new Error('備份包含需要新版格式的照片構圖，已停止還原。');
       const markers = (annual.markers || []).map(validateAnnualMarker);
       const keys = new Set();
       for (const row of [...stories, ...archives, ...markers]) {
@@ -713,7 +717,7 @@
     const storyDecisions = [];
     let annualDecisions = [], annualSettingsDecision = null, annualClockDecision = null, annualHoldDecision = null, addedArchives = 0;
     const markerAdditions = [];
-    if ([4,5].includes(backupData.version)) {
+    if ([4,5,6].includes(backupData.version)) {
       const annual = await annualRestoreDecisions(backupData, storyByKey, metaByKey);
       annualDecisions = annual.decisions;
       annualSettingsDecision = annual.settings;
@@ -771,8 +775,8 @@
     return {
       backup: backupData, storyDecisions, annualDecisions, annualSettingsDecision, annualClockDecision, annualHoldDecision, markerAdditions,
       existingJourneyCount: existingJourneys.length,
-      v4Baseline: [4,5].includes(backupData.version) ? [journeyRows, existingVisits, existingCerts, metaRows.filter(annualMetaRow)] : null,
-      v4ActiveJourneyId: [4,5].includes(backupData.version) ? existingJourneys.find(journey => journey.status === 'active')?.id || null : null,
+      v4Baseline: [4,5,6].includes(backupData.version) ? [journeyRows, existingVisits, existingCerts, metaRows.filter(annualMetaRow)] : null,
+      v4ActiveJourneyId: [4,5,6].includes(backupData.version) ? existingJourneys.find(journey => journey.status === 'active')?.id || null : null,
       duplicates, conflicts, addedJourneys, addedVisits, addedCertificates, addedStories, addedArchives,
       photoCount: backupData.visits.reduce((count, visit) => count + (Array.isArray(visit.photos) ? visit.photos.length : 0), 0),
       storyPhotoCount, allowRestoreActive: onlyBlankActive && backupData.journeys.some(journey => journey.status === 'active')
@@ -782,7 +786,7 @@
   async function importBackup(preview, options = {}) {
     if (!preview?.backup) throw new Error('請先驗證備份檔。');
     const data = preview.backup;
-    const annualTest = [4,5].includes(data.version);
+    const annualTest = [4,5,6].includes(data.version);
     if (annualTest && !(location.origin === 'https://r91628120.github.io' && location.pathname.startsWith('/mazu-v180-test/'))) throw new Error('年度測試備份還原尚未開放。');
     const currentJourneys = await list();
     const existingIds = new Set(currentJourneys.map(journey => journey.id));

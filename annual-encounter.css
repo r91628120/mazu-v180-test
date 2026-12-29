@@ -10,4 +10,10 @@
 [data-annual-year], [data-encounter-year] { min-height: 44px; padding: 8px 36px 8px 14px; border: 1px solid #a85a35; border-radius: 10px; background-color: #fff8e9; color: #6f261c; font: inherit; }
 #annualAlbumManagement { padding: 18px; border: 1px solid #ecd5c9; border-radius: 14px; background: #fffdf9; box-shadow: 0 4px 12px #673c2409; }
 #annualAlbumManagement [hidden] { display: none !important; }
+#annualAlbumManagement .annual-management-group { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid #ecd5c9; }
+#annualAlbumManagement h4, #annualAlbumManagement p { margin: 0; }
+#annualAlbumManagement label { display: grid; gap: 6px; font-weight: 700; }
+#annualAlbumManagement select, #annualAlbumManagement input, #annualAlbumManagement button { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; border: 1px solid #a85a35; border-radius: 10px; font: inherit; }
+#annualAlbumManagement select, #annualAlbumManagement input { color: #6f261c; background: #fff8e9; }
+#annualAlbumManagement [data-uncertain-fields] { display: grid; gap: 10px; }
 #annualRollover button { min-height: 44px; margin: 5px 6px 5px 0; padding: 8px 14px; border: 1px solid #a85a35; border-radius: 10px; background: #fff8e9; color: #6f261c; font: inherit; }
