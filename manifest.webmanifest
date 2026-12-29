@@ -1,0 +1,38 @@
+{
+  "id": "/mazu-v180-test/",
+  "name": "媽祖打卡・測試版",
+  "short_name": "媽祖・測試版",
+  "description": "媽祖宮廟巡禮與個人打卡紀錄",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff8f1",
+  "theme_color": "#9d3837",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "./icons/mazu-external-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/mazu-external-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/mazu-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/mazu-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

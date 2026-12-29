@@ -1,0 +1,320 @@
+[
+  {
+    "id": "temple_01",
+    "name": "鎮瀾宮",
+    "city": "臺中市",
+    "district": "大甲區",
+    "notes": "GPS 試行站",
+    "latitude": 24.345222,
+    "longitude": 120.623583
+  },
+  {
+    "id": "temple_35",
+    "name": "清水朝興宮",
+    "city": "臺中市",
+    "district": "清水區",
+    "notes": "",
+    "latitude": 24.280557,
+    "longitude": 120.581368
+  },
+  {
+    "id": "temple_02",
+    "name": "沙鹿朝興宮",
+    "city": "臺中市",
+    "district": "沙鹿區",
+    "notes": "",
+    "latitude": 24.2384605,
+    "longitude": 120.561409
+  },
+  {
+    "id": "temple_03",
+    "name": "青山宮",
+    "city": "臺中市",
+    "district": "沙鹿區",
+    "notes": "",
+    "latitude": 24.2227802,
+    "longitude": 120.5708008
+  },
+  {
+    "id": "temple_04",
+    "name": "南斗宮",
+    "city": "臺中市",
+    "district": "沙鹿區",
+    "notes": "",
+    "latitude": 24.2178192,
+    "longitude": 120.5676346
+  },
+  {
+    "id": "temple_05",
+    "name": "中臺武尊宮",
+    "city": "臺中市",
+    "district": "大肚區",
+    "notes": "",
+    "latitude": 24.1384718,
+    "longitude": 120.5503098
+  },
+  {
+    "id": "temple_06",
+    "name": "溝仔尾福德祠",
+    "city": "臺中市",
+    "district": "大肚區",
+    "notes": "",
+    "latitude": 24.1299273,
+    "longitude": 120.5544673
+  },
+  {
+    "id": "temple_07",
+    "name": "慈惠堂鎮明宮",
+    "city": "臺中市",
+    "district": "大肚區",
+    "notes": "",
+    "latitude": 24.112047,
+    "longitude": 120.5781583
+  },
+  {
+    "id": "temple_13",
+    "name": "和美糖聖宮",
+    "city": "彰化縣",
+    "district": "和美鎮",
+    "notes": "",
+    "latitude": 24.1087214,
+    "longitude": 120.5337928,
+    "address": "彰化縣和美鎮糖友里糖友一街67號"
+  },
+  {
+    "id": "temple_10",
+    "name": "茄苳王廟",
+    "city": "彰化縣",
+    "district": "彰化市",
+    "notes": "",
+    "latitude": 24.1037598,
+    "longitude": 120.5483017
+  },
+  {
+    "id": "temple_09",
+    "name": "久長安宮",
+    "city": "彰化縣",
+    "district": "彰化市",
+    "notes": "",
+    "latitude": 24.1025162,
+    "longitude": 120.5614014
+  },
+  {
+    "id": "temple_11",
+    "name": "茄苳里福龍宮",
+    "city": "彰化縣",
+    "district": "彰化市",
+    "notes": "",
+    "latitude": 24.1004835,
+    "longitude": 120.5424927
+  },
+  {
+    "id": "temple_08",
+    "name": "國聖里永安宮",
+    "city": "彰化縣",
+    "district": "彰化市",
+    "notes": "",
+    "latitude": 24.0999107,
+    "longitude": 120.5720978
+  },
+  {
+    "id": "temple_12",
+    "name": "茄南宮",
+    "city": "彰化縣",
+    "district": "彰化市",
+    "notes": "",
+    "latitude": 24.0958483,
+    "longitude": 120.54589
+  },
+  {
+    "id": "temple_15",
+    "name": "忠權里北極宮",
+    "city": "彰化縣",
+    "district": "彰化市",
+    "notes": "",
+    "latitude": 24.0867195,
+    "longitude": 120.5363007
+  },
+  {
+    "id": "temple_14",
+    "name": "彰化聖安宮",
+    "city": "彰化縣",
+    "district": "彰化市",
+    "notes": "西勢里",
+    "latitude": 24.08467,
+    "longitude": 120.5338946
+  },
+  {
+    "id": "temple_34",
+    "name": "彰化天后宮",
+    "city": "彰化縣",
+    "district": "彰化市",
+    "notes": "",
+    "latitude": 24.076535,
+    "longitude": 120.543602
+  },
+  {
+    "id": "temple_16",
+    "name": "彰化南瑤宮",
+    "city": "彰化縣",
+    "district": "彰化市",
+    "notes": "第一天駐駕",
+    "latitude": 24.067726,
+    "longitude": 120.538514
+  },
+  {
+    "id": "temple_17",
+    "name": "修水岩",
+    "city": "彰化縣",
+    "district": "彰化市",
+    "notes": "",
+    "latitude": 24.0614491,
+    "longitude": 120.5347977
+  },
+  {
+    "id": "temple_19",
+    "name": "白沙坑文德宮",
+    "city": "彰化縣",
+    "district": "花壇鄉",
+    "notes": "",
+    "latitude": 24.0429707,
+    "longitude": 120.5474014
+  },
+  {
+    "id": "temple_20",
+    "name": "聖惠宮",
+    "city": "彰化縣",
+    "district": "花壇鄉",
+    "notes": "",
+    "latitude": 24.0233307,
+    "longitude": 120.5490036
+  },
+  {
+    "id": "temple_18",
+    "name": "大村賜福宮",
+    "city": "彰化縣",
+    "district": "大村鄉",
+    "notes": "",
+    "latitude": 23.9777393,
+    "longitude": 120.5723038
+  },
+  {
+    "id": "temple_21",
+    "name": "員林福營宮",
+    "city": "彰化縣",
+    "district": "員林市",
+    "notes": "",
+    "latitude": 23.964273,
+    "longitude": 120.571112
+  },
+  {
+    "id": "temple_22",
+    "name": "員林福寧宮",
+    "city": "彰化縣",
+    "district": "員林市",
+    "notes": "",
+    "latitude": 23.9600391,
+    "longitude": 120.5707016
+  },
+  {
+    "id": "temple_33",
+    "name": "北斗奠安宮",
+    "city": "彰化縣",
+    "district": "北斗鎮",
+    "notes": "",
+    "latitude": 23.872772,
+    "longitude": 120.525272
+  },
+  {
+    "id": "temple_24",
+    "name": "威天宮",
+    "city": "雲林縣",
+    "district": "西螺鎮",
+    "notes": "",
+    "latitude": 23.802662,
+    "longitude": 120.459583
+  },
+  {
+    "id": "temple_28",
+    "name": "西螺福興宮",
+    "city": "雲林縣",
+    "district": "西螺鎮",
+    "notes": "第二天、第五天駐駕",
+    "latitude": 23.8013401,
+    "longitude": 120.460701
+  },
+  {
+    "id": "temple_25",
+    "name": "伽藍爺廟",
+    "city": "雲林縣",
+    "district": "西螺鎮",
+    "notes": "",
+    "latitude": 23.8005409,
+    "longitude": 120.4570007
+  },
+  {
+    "id": "temple_27",
+    "name": "廣福宮",
+    "city": "雲林縣",
+    "district": "西螺鎮",
+    "notes": "",
+    "latitude": 23.797169,
+    "longitude": 120.46463
+  },
+  {
+    "id": "temple_26",
+    "name": "西螺四十一媽慈惠堂",
+    "city": "雲林縣",
+    "district": "西螺鎮",
+    "notes": "",
+    "latitude": 23.7963791,
+    "longitude": 120.4539719
+  },
+  {
+    "id": "temple_23",
+    "name": "啟興宮",
+    "city": "雲林縣",
+    "district": "西螺鎮",
+    "notes": "",
+    "address": "雲林縣西螺鎮建興路336號",
+    "latitude": 23.8031121,
+    "longitude": 120.4593883
+  },
+  {
+    "id": "temple_30",
+    "name": "廣聖宮",
+    "city": "雲林縣",
+    "district": "西螺鎮",
+    "notes": "",
+    "latitude": 23.792868,
+    "longitude": 120.456833
+  },
+  {
+    "id": "temple_29",
+    "name": "西螺天聖宮",
+    "city": "雲林縣",
+    "district": "西螺鎮",
+    "notes": "",
+    "address": "雲林縣西螺鎮漢光里西興農路211號",
+    "latitude": 23.7937448,
+    "longitude": 120.4571910
+  },
+  {
+    "id": "temple_31",
+    "name": "復興路福德宮",
+    "city": "雲林縣",
+    "district": "虎尾鎮",
+    "notes": "",
+    "latitude": 23.7073879,
+    "longitude": 120.4276962
+  },
+  {
+    "id": "temple_32",
+    "name": "新港奉天宮",
+    "city": "嘉義縣",
+    "district": "新港鄉",
+    "notes": "",
+    "latitude": 23.5566196,
+    "longitude": 120.3479004
+  }
+]
