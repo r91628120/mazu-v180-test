@@ -8,5 +8,5 @@
       if (cell === '1') context.fillRect(x + (columnIndex + quiet) * unit, y + (rowIndex + quiet) * unit, Math.ceil(unit), Math.ceil(unit));
     }));
   }
-  window.mazuQr = { draw, url: 'https://mazucheckinapp-afk.github.io/mazu-checkin/' };
+  window.mazuQr = { draw, url: 'https://r91628120.github.io/mazu-v180-test/' };
 })();

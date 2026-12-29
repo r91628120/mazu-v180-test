@@ -2,7 +2,7 @@
   'use strict';
   // Retains the V1.5.5 native-install lifecycle. UA is only a fallback guide hint.
   const STORAGE_KEY = 'mazu-smart-install-v2-dismissed';
-  const FORMAL_URL = 'https://mazucheckinapp-afk.github.io/mazu-checkin/';
+  const FORMAL_URL = 'https://r91628120.github.io/mazu-v180-test/';
   const CHROME_PLAY_URL = 'https://play.google.com/store/apps/details?id=com.android.chrome';
   const INTENT_GUARD_MS = 2500;
   const $ = selector => document.querySelector(selector);
@@ -109,7 +109,7 @@
     if (kind === 'ios') {
       title.textContent = 'iPhone 安裝教學';
       body.innerHTML = `${iosSafari ? '<p>您可直接點選分享，再選擇「加入主畫面」。</p>' : ''}<div class="ios-safari-icon">${safariIcon(88)}<strong>Safari</strong></div><p><strong>請使用 Safari 安裝。</strong></p><div class="smart-install-actions"><button type="button" class="smart-install-primary" id="smart-install-open-safari">開啟 Safari</button></div><p>點一下，嘗試直接開啟 Safari。</p><p>如果沒有成功開啟，請使用下方方式。</p><div class="smart-install-actions"><button type="button" class="smart-install-secondary" id="smart-install-copy-ios">複製安裝網址</button></div><p class="smart-install-status ios-copy-status" id="smart-install-ios-status" role="status" aria-live="polite"></p><label>完整網址<textarea id="smart-install-ios-url" class="ios-install-url" readonly rows="2" aria-label="可手動選取的安裝網址">${FORMAL_URL}</textarea></label><div class="smart-install-steps"><div class="smart-install-step"><i>1</i><strong>回到手機主畫面</strong></div><div class="smart-install-step"><i>2</i><span><strong>找到 Safari 並開啟</strong>${safariIcon(44)}<small>藍色指南針圖示</small></span></div><div class="smart-install-step"><i>3</i><strong>貼上網址並前往</strong></div><div class="smart-install-step"><i>4</i><strong>點選分享</strong></div><div class="smart-install-step"><i>5</i><strong>加入主畫面</strong></div></div><img class="smart-install-visual" src="./images/install-guide-iphone.webp" alt="媽祖智慧打卡 iPhone 安裝教學：從 LINE 連結以 Safari 開啟，點分享、加入主畫面，最後按加入。">`;
-      $('#smart-install-open-safari')?.addEventListener('click', () => { window.location.href = 'x-safari-https://mazucheckinapp-afk.github.io/mazu-checkin/'; });
+      $('#smart-install-open-safari')?.addEventListener('click', () => { window.location.href = 'x-safari-https://r91628120.github.io/mazu-v180-test/'; });
       $('#smart-install-copy-ios')?.addEventListener('click', copyIosUrl);
     } else if (kind === 'android') {
       title.textContent = 'Android 安裝方式';

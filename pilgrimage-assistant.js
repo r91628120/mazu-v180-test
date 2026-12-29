@@ -2,7 +2,7 @@
   const style = document.createElement('link');
   style.rel = 'stylesheet'; style.href = './pilgrimage-assistant.css';
   document.head.append(style);
-  const OFFICIAL = 'https://mazucheckinapp-afk.github.io/mazu-checkin/';
+  const OFFICIAL = 'https://r91628120.github.io/mazu-v180-test/';
   let targetId = '';
   let autoTargetId = '';
   let mode = 'auto';

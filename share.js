@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const SITE_URL = 'https://mazucheckinapp-afk.github.io/mazu-checkin/';
+  const SITE_URL = 'https://r91628120.github.io/mazu-v180-test/';
   const BRAND = '媽祖智慧打卡';
   const CTA = '立即體驗媽祖智慧打卡，一起探索臺灣的宮廟文化與地方之美。';
   const TAGS = '#媽祖智慧打卡 #智慧觀光 #數位巡禮 #臺灣文化';

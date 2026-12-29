@@ -1,8 +1,8 @@
 {
-  "version": "1.8.0-testsite",
+  "version": "1.8.0-testsite.2",
   "updatedAt": "2026-12-26",
   "changes": [
     "隔離真機測試版，僅使用虛構測試資料。"
   ],
-  "cacheVersion": "mazu-v180-testsite-v1"
+  "cacheVersion": "mazu-v180-testsite-v2"
 }

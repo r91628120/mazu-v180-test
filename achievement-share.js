@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const SITE = 'https://mazucheckinapp-afk.github.io/mazu-checkin/';
+  const SITE = 'https://r91628120.github.io/mazu-v180-test/';
   const copy = achievement => `我完成了媽祖智慧打卡「${achievement.title}」成就！\n\n${achievement.greeting}\n\n跟著媽祖走，平安一路同行。\n${SITE}\n#媽祖智慧打卡 #智慧文化巡禮 #臺灣宮廟文化`;
   const image = url => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error('成就紀念章無法讀取。')); img.src = url; });
   const blob = canvas => new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
