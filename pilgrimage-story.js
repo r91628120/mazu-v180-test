@@ -10,7 +10,7 @@
     encounter: {
       name: '遇見',
       action: '遇見照片',
-      saved: '遇見照片已儲存，待未來封存旅程。',
+      saved: '遇見照片已儲存。',
       moods: ['感恩', '喜悅', '感動', '不捨', '成長', '其他'],
       reflectionLabel: '遇見的初衷／心得（選填）'
     }
