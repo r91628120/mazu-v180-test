@@ -38,10 +38,10 @@
     function finish(inner=true) {
       if (pages) pdf.addPage();
       if (inner) {
-        pdf.addImage(background,'WEBP',0,0,210,297,'story-background','FAST');
+        pdf.addImage(backgroundData,'JPEG',0,0,210,297,'story-background','FAST');
         write(String(pages+1),width/2,1414,23,BROWN,false,'center');
       }
-      pdf.addImage(canvas,inner?'PNG':'JPEG',0,0,210,297,undefined,'FAST');
+      pdf.addImage(inner?canvas:canvas.toDataURL('image/jpeg',.92),inner?'PNG':'JPEG',0,0,210,297,undefined,'FAST');
       pages++;
       g.clearRect(0,0,width,height);
       y=top; occupied=false;
@@ -136,6 +136,11 @@
       return 86;
     }
 
+    // Encode the already loaded bitmap once. Passing its URL to jsPDF
+    // would make it request the source again when running offline.
+    fittedImage(background,0,0,width,height);
+    const backgroundData=canvas.toDataURL('image/jpeg',.94);
+    g.clearRect(0,0,width,height);
     fittedImage(cover,0,0,width,height);
     write(book.year+' 年',width/2,143,57,'#93612e',true,'center');
     write(layout.title,width/2,246,82,'#842d23',true,'center');
@@ -147,11 +152,15 @@
       const lines=headingLines(headingText);
       const [first,second]=section.blocks;
       // Keep a chapter heading, date and its first photo group together.
-      const introduction=first?.text && second?.type==='photos' ? 57+firstHeight(second) : firstHeight(first);
+      const introduction=first?.text && second?.type==='photos' ? 57+firstHeight(second) :
+        firstHeight(first)+(first.type==='photos' && second?.text ? 57 : 0);
       if (occupied && y+24+lines.length*51+27+introduction>bottom) finish();
       heading(headingText,lines);
-      for (const block of section.blocks) {
-        if (block.type==='photos') await photos(block.items);
+      for (const [index,block] of section.blocks.entries()) {
+        if (block.type==='photos') {
+          if (section.blocks[index+1]?.text) fit(firstHeight(block)+57);
+          await photos(block.items);
+        }
         else if (block.type==='grid') await grid(block.items);
         else if (block.type==='stamps') await grid(block.items,true);
         else paragraph(block.text);
