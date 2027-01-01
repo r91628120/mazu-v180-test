@@ -29,25 +29,247 @@
     share.onclick=async()=>{try{const file=new File([result.blob],result.filename,{type:'application/pdf'});if(!navigator.share||!navigator.canShare?.({files:[file]})){status.textContent='此裝置不支援分享 PDF，請使用儲存 PDF。';return}await navigator.share({files:[file],title:'我的年度朝聖紀念冊'});status.textContent='已開啟系統分享，請確認所選操作。'}catch(error){status.textContent=error.name==='AbortError'?'已取消分享。':'無法分享，請改用儲存 PDF。'}};
     close.onclick=()=>box.close();box.addEventListener('close',()=>{box.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)},{once:true});box.append(title,note,frame,link,save,share,close,status);document.body.append(box);box.showModal();(action==='share'?share:save).focus();
   }
-  async function refresh(){const host=document.getElementById('annualAlbumLibrary');if(!host)return;const years=await store.listYears(),current=window.mazuJourneys.taiwanYear();const records=await Promise.all(years.map(async year=>({year,snapshot:await store.get(year)})));const list=host.querySelector('[data-album-list]');const found=records.filter(x=>x.snapshot);
+  const journeys = window.mazuJourneys;
+  const sides = {departure:'啟程',encounter:'遇見'};
+  const date = value => value && Number.isFinite(Date.parse(value)) ?
+    new Date(value).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'}) : '日期未記錄';
+  const stampPath = id => './images/stamps/'+id+'.webp';
+  const title = '我的朝聖之路';
+  const subtitle = 'My Pilgrimage Story';
+  const tagline = '從啟程到遇見，珍藏每一步的感動。';
+  const cover = './assets/annual-pilgrimage-story-cover.webp';
+  const background = './assets/annual-pilgrimage-story-page-background.webp';
+
+  function sections(book) {
+    const result = [];
+    const make = heading => {
+      const blocks = [];
+      result.push({heading,blocks});
+      return blocks;
+    };
+    const representative = side => book.chapters.find(c=>c.journeyId===book.representative[side])?.photos[side];
+    const photos = (blocks,entries) => {
+      const items = entries.filter(([,entry])=>entry?.photo).map(([side,entry])=>({label:sides[side],entry}));
+      if (items.length) blocks.push({type:'photos',items});
+      for (const [side,entry] of entries) {
+        if (!entry?.photo) blocks.push({text:sides[side]+'照片未記錄'});
+        if (entry?.mood || entry?.reflection) blocks.push({text:sides[side]+' ｜ '+[entry.mood,entry.reflection].filter(Boolean).join('\n')});
+      }
+    };
+    const templeName = value => value && !/^temple_\d+$/i.test(value) ? value : '宮廟紀念章';
+    const prologue = make('年度序章・我們啟程了');
+    prologue.push({text:book.year+' 年・'+book.chapters.length+' 趟巡禮・'+book.stampCount+' 枚相遇章'});
+    photos(prologue,[['departure',representative('departure')]]);
+    const names = new Map();
+    for (const [i,c] of book.chapters.entries()) {
+      const blocks = make('第 '+(i+1)+' 趟・'+c.name);
+      blocks.push({text:'開始 '+date(c.startedAt)+'　封存 '+date(c.archivedAt)});
+      photos(blocks,[['departure',c.photos.departure],['encounter',c.photos.encounter]]);
+      const achievements=window.mazuAchievements.DEFINITIONS.filter(a=>c.achievements.includes(a.id)).map(a=>a.title);
+      blocks.push({text:'有效宮廟 '+c.ids.length+' 間'+(achievements.length?'・'+achievements.join('、'):'')});
+      if (!c.visits.length) blocks.push({text:'尚無打卡紀錄'});
+      for (const v of c.visits) {
+        if (v.counted) names.set(v.id,templeName(v.name));
+        blocks.push({text:date(v.time)+'　'+templeName(v.name)+(v.counted?'':'（年度未計入）')+(v.reflection?'\n'+v.reflection:'')});
+      }
+      if (c.ids.length) blocks.push({type:'grid',items:c.ids.map(id=>({src:stampPath(id),label:names.get(id)||'宮廟紀念章'}))});
+    }
+    const footsteps = make('我的朝聖足跡');
+    footsteps.push({text:'年度收藏 '+book.ids.length+' 間宮廟・有效打卡 '+book.visits+' 次'});
+    if (book.ids.length) footsteps.push({type:'grid',items:book.ids.map(id=>({src:stampPath(id),label:names.get(id)||'宮廟紀念章'}))});
+    const stamps = make('年度相遇紀念章合集');
+    const stampsFound=book.chapters.filter(c=>c.stamp).map(c=>({record:c.stamp,label:date(c.archivedAt)+'・'+c.name}));
+    stamps.push(stampsFound.length ? {type:'stamps',items:stampsFound} : {text:'本年度尚無相遇紀念章。'});
+    photos(make('年度終章・我們相遇了'),[['encounter',representative('encounter')]]);
+    return result;
+  }
+  window.mazuStoryLayout = Object.freeze({sections,title,subtitle,tagline,cover,background});
+
+  async function renderBook(book, preview = false) {
+    cleanup();
+    const token=epoch;
+    if (!dialog) {
+      dialog=e('dialog','album-reader');
+      dialog.setAttribute('aria-label','年度朝聖故事紀念冊');
+      document.body.append(dialog);
+      dialog.addEventListener('close',cleanup);
+    }
+    const body=e('div','album-reader-body');
+    const close=e('button','album-close','關閉紀念冊');
+    close.onclick=()=>dialog.close();
+    body.append(close);
+    if (preview) {
+      const choices = e('section','album-story');
+      choices.append(e('h2','','封存前預覽'));
+      const selection={...book.representative};
+      for (const side of Object.keys(sides)) {
+        const label=e('label','',sides[side]+'代表照片');
+        const select=e('select');
+        select.dataset.representative=side;
+        for (const [i,c] of book.chapters.entries()) if (c.photos[side]?.photo) {
+          select.add(new Option('第 '+(i+1)+' 趟・'+c.name,c.journeyId));
+        }
+        if (!select.length) select.add(new Option('尚無照片',''));
+        select.value=selection[side] || '';
+        select.onchange=async()=>{
+          selection[side]=select.value;
+          try { await renderBook(await journeys.prepareStoryBook(book.year,selection),true); }
+          catch(error) { alert(error.message); }
+        };
+        label.append(select);
+        choices.append(label);
+      }
+      body.append(choices);
+    }
+    const front=e('section','story-cover');
+    front.append(e('strong','',book.year+' 年'),e('h2','',title),e('p','',subtitle),e('p','',tagline));
+    body.append(front);
+    for (const section of sections(book)) {
+      const card=e('section','album-story story-watercolor');
+      card.append(e('h2','',section.heading));
+      for (const block of section.blocks) {
+        if (block.type==='photos') {
+          const group=e('div','story-photo-group');
+          for (const item of block.items) {
+            const figure=e('figure','story-photo-card');
+            const frame=e('div','story-photo-frame');
+            const img=addImage(frame,photo(item.entry.photo),item.label);
+            const t=item.entry.transform;
+            img.style.transform='translate('+t.x+'%, '+t.y+'%) scale('+t.scale+')';
+            figure.append(frame,e('figcaption','',item.label));
+            group.append(figure);
+          }
+          card.append(group);
+        } else if (block.type==='grid') {
+          const grid=e('div','album-grid');
+          for (const item of block.items) {
+            const span=e('div','album-stamp');
+            addImage(span,item.src,item.label);
+            span.append(e('p','',item.label));
+            grid.append(span);
+          }
+          card.append(grid);
+        } else if (block.type==='stamps') {
+          const grid=e('div','album-grid');
+          for (const item of block.items) {
+            const figure=e('div','album-stamp'), canvas=e('canvas');
+            canvas.width=canvas.height=1024;
+            await window.mazuEncounterRenderer.drawRecord(canvas,item.record);
+            if (token!==epoch) return;
+            figure.append(canvas,e('p','',item.label));
+            grid.append(figure);
+          }
+          card.append(grid);
+        } else card.append(e('p','album-text',block.text));
+      }
+      body.append(card);
+    }
+    if (preview) {
+      const confirmButton=e('button','album-archive','確認封存年度紀念冊');
+      confirmButton.dataset.confirmStory='';
+      confirmButton.onclick=async()=>{
+        if (!confirm('確認保存 '+book.year+' 年故事紀念冊？原有故事合集將於成功後更新。')) return;
+        confirmButton.disabled=true;
+        try {
+          await journeys.saveStoryBook(book,true);
+          dialog.close();
+          await refresh();
+        } catch(error) { alert(error.message);confirmButton.disabled=false; }
+      };
+      body.append(confirmButton);
+    }
+    if (token!==epoch) return;
+    dialog.replaceChildren(body);
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop=0;
+  }
+
+  let refreshId=0;
+  async function refresh() {
+    const host=document.getElementById('annualAlbumLibrary');
+    if (!host) return;
+    const token=++refreshId;
+    const records=await journeys.storyYears();
+    if (token!==refreshId) return;
+    const list=host.querySelector('[data-album-list]');
+    const found=records.filter(row=>row.book || row.legacy);
+    const actions=(card,row,legacy=false)=>{
+      for (const [action,label] of [['read','閱讀紀念冊'],['share','分享 PDF'],['save','儲存 PDF']]) {
+        const button=e('button','album-year',label);
+        button.type='button';
+        button.dataset.action=action;
+        button.dataset.year=String(row.year);
+        button.dataset.legacy=String(legacy);
+        card.append(button);
+      }
+    };
     window.mazuCollection(list,found,{
       title:'歷年紀念冊收藏館',summary:found.length+' 本',unit:'本',empty:'尚未封存年度紀念冊。',
-      render(body,rows){
-        for(const row of rows){
+      render(body,rows) {
+        for (const row of rows) {
           const card=e('div','album-year-card');
-          for(const [action,label] of [['read','閱讀紀念冊'],['share','分享 PDF'],['save','儲存 PDF']]){
-            const btn=e('button','album-year',label);
-            btn.type='button';
-            if(action==='read')btn.dataset.viewYear=String(row.year);
-            else{btn.dataset.pdfYear=String(row.year);btn.dataset.pdfAction=action}
-            card.append(btn);
+          if (row.book) {
+            card.append(e('strong','',row.book.chapters.length+' 趟・'+row.book.stampCount+' 枚相遇章'));
+            actions(card,row);
+          }
+          if (row.legacy) {
+            card.append(e('strong','','原版年度紀念冊・保留當時的故事與照片'));
+            actions(card,row,true);
           }
           body.append(card);
         }
       }
     });
-    const button=host.querySelector('[data-album-archive]');button.disabled=busy||!!records.find(row=>row.year===current&&row.snapshot);button.textContent=records.find(row=>row.year===current&&row.snapshot)?'今年已封存':'封存年度巡禮';}
-  document.addEventListener('DOMContentLoaded',()=>{const anchor=document.getElementById('annualEncounter');if(!anchor)return;const host=e('section','annual-album-library');host.id='annualAlbumLibrary';host.innerHTML='<h2 class="collection-heading"><span>我的年度朝聖紀念冊</span><button type="button" class="collection-info" data-info="annualMemories" aria-label="年度朝聖紀念冊說明">ⓘ</button></h2><p>從啟程到遇見，珍藏每一步的感動。</p><button type="button" class="album-archive" data-album-archive>封存年度巡禮</button><p role="status" id="annualAlbumStatus"></p><div data-album-list></div>';anchor.after(host);host.addEventListener('click',async event=>{const btn=event.target.closest('button');if(!btn||busy)return;const message=document.getElementById(statusId);busy=true;try{if(btn.hasAttribute('data-album-archive')){const year=window.mazuJourneys.taiwanYear();message.textContent='正在檢查年度資料，請稍候…';await window.mazuJourneys.ensurePilgrimageStory(year);const preview=await store.prepareArchive(year);if(!window.confirm(`確定封存 ${year} 年巡禮？`)){message.textContent='已取消封存。';return}message.textContent='正在安全封存，請稍候…';const result=await store.archive(year,{method:'manual',cropConfirmed:true,preview});if(result.status!=='archived')throw new Error('此年度已封存或狀態已改變。');message.textContent='年度巡禮已封存。';await refresh();await readAlbum(year)}else if(btn.dataset.viewYear)await readAlbum(Number(btn.dataset.viewYear));else if(btn.dataset.pdfYear){message.textContent='正在製作 PDF，請稍候…';const result=await window.mazuAnnualAlbumPdf.create(Number(btn.dataset.pdfYear));showPdf(result,btn.dataset.pdfAction);message.textContent='PDF 已準備完成，請預覽後選擇分享或儲存。'}}catch(error){message.textContent=error.message||'無法開啟紀念冊，資料未變更。'}finally{busy=false;await refresh().catch(()=>{})}});refresh().catch(()=>{host.querySelector('[role=status]').textContent='暫時無法讀取年度資料。'});},{once:true});
-  window.addEventListener('mazu-pilgrimage-story-changed',()=>refresh().catch(()=>{}));
+    const choices=host.querySelector('[data-story-years]');
+    choices.replaceChildren();
+    const current=journeys.taiwanYear();
+    const eligible=records.filter(row=>row.count);
+    if (!eligible.length) choices.append(e('p','album-note','封存本次巡禮後，即可預覽年度故事。'));
+    for (const row of eligible) {
+      const button=e('button','album-archive',row.deleted?'重新建立年度紀念冊':row.book||row.legacy?'更新年度紀念冊':'封存年度巡禮');
+      button.dataset.albumArchive=String(row.year);
+      const card=e('div','album-year-card');
+      card.append(e('strong','',row.year+' 年・'+row.count+' 趟巡禮'+(row.book||row.legacy?'・新增 '+row.added+' 趟':'')),button);
+      if (row.year===current) choices.prepend(card);
+      else choices.append(card);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded',()=>{
+    const anchor=document.getElementById('annualEncounter');
+    if (!anchor) return;
+    const host=e('section','annual-album-library');
+    host.id='annualAlbumLibrary';
+    host.innerHTML='<h2 class="collection-heading"><span>年度朝聖故事紀念冊</span><button type="button" class="collection-info" data-info="annualMemories" aria-label="年度朝聖紀念冊說明">ⓘ</button></h2><div data-story-years></div><p role="status" id="annualAlbumStatus"></p><div data-album-list></div>';
+    anchor.after(host);
+    const status=host.querySelector('[role=status]');
+    host.addEventListener('click',async event=>{
+      const btn=event.target.closest('button');
+      if (!btn || busy || btn.hasAttribute('data-info')) return;
+      busy=true;
+      status.textContent='';
+      try {
+        if (btn.hasAttribute('data-album-archive')) {
+          await renderBook(await journeys.prepareStoryBook(Number(btn.dataset.albumArchive)),true);
+        } else if (btn.dataset.action) {
+          const year=Number(btn.dataset.year);
+          const legacy=btn.dataset.legacy==='true';
+          if (btn.dataset.action==='read') {
+            if (legacy) await readAlbum(year);
+            else await renderBook(await journeys.getStoryBook(year));
+          } else {
+            status.textContent='正在製作 PDF，請稍候…';
+            showPdf(await window.mazuAnnualAlbumPdf.create(year,{legacy}),btn.dataset.action);
+            status.textContent='PDF 已準備完成。';
+          }
+        }
+      } catch(error) { status.textContent=error.message; }
+      finally { busy=false; }
+    });
+    const reload=()=>refresh().catch(error=>{status.textContent=error.message;});
+    for (const event of ['mazu-story-books-changed','mazu-pilgrimage-story-changed','mazu-encounter-changed']) window.addEventListener(event,reload);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden) reload();});
+    reload();
+  },{once:true});
   window.addEventListener('pagehide',cleanup);
 })();

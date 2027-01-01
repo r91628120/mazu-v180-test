@@ -78,7 +78,7 @@
     if (Object.keys(row).some(key => !allowed.includes(key)) || (row.kind === 'annual-recreated' && (typeof row.recreatedAt !== 'string' || !Number.isFinite(Date.parse(row.recreatedAt))))) throw new Error('年度刪除紀錄包含無法處理的資料。');
     return row;
   }
-  const annualMetaRow = row => isStampRow(row) || row?.kind === STORY_KIND && typeof row.key === 'string' && row.key.startsWith(STORY_PREFIX) ||
+  const annualMetaRow = row => isStoryRecord(row) || isStampRow(row) || row?.kind === STORY_KIND && typeof row.key === 'string' && row.key.startsWith(STORY_PREFIX) ||
     row?.kind === 'annual-archive' || typeof row?.key === 'string' && row.key.startsWith(ANNUAL_ARCHIVE_PREFIX) ||
     typeof row?.key === 'string' && (row.key.startsWith('annual-deleted:') || row.key.startsWith('annual-recreated:')) ||
     row?.key === ANNUAL_SETTINGS_KEY || row?.key === ANNUAL_CLOCK_KEY || row?.key === ANNUAL_HOLD_KEY || row?.key === HOME_STORY_KEY || row?.key === PERSONAL_KEY || row?.key === PERSONAL_LEGACY_KEY ||
@@ -144,7 +144,7 @@
 
   function buildJourney(temples, options = {}) {
     const now = new Date().toISOString();
-    return { id: id(), year: options.year ?? new Date().getFullYear(), name: options.name || `${options.year ?? new Date().getFullYear()} 年巡禮`, createdAt: now, firstCheckinAt: null, lastCheckinAt: null, completedAt: null, archivedAt: null, status: 'active', templeSnapshot: clone(temples), templeDataVersion: options.templeDataVersion || 'current', targetCount: temples.length, certificate: null, schemaVersion: 1 };
+    return { id: id(), year: options.year === null ? null : options.year ?? new Date().getFullYear(), name: options.name || `${options.year ?? new Date().getFullYear()} 年巡禮`, createdAt: now, firstCheckinAt: null, lastCheckinAt: null, completedAt: null, archivedAt: null, status: 'active', templeSnapshot: clone(temples), templeDataVersion: options.templeDataVersion || 'current', targetCount: temples.length, certificate: null, schemaVersion: 1 };
   }
 
   async function open() {
@@ -423,14 +423,243 @@
     notifyStamp();
   }
 
+  const tripKey = id => 'story-trip:' + id;
+  const bookKey = year => 'story-book:' + year;
+  const isStoryRecord = row => typeof row?.key === 'string' && /^story-(trip|book|deleted):/.test(row.key);
+  const storyPreviews = new WeakMap();
+  const bookChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('mazu-story-books') : null;
+  const storyEvent = () => window.dispatchEvent(new Event('mazu-story-books-changed'));
+  const storyChanged = () => { storyEvent(); bookChannel?.postMessage('changed'); };
+  if (bookChannel) bookChannel.onmessage = storyEvent;
+  const eligibleYear = journey => {
+    if (!validStoryYear(journey.year)) return null;
+    if (journey.storyYearConfirmed === true) return journey.year;
+    if (journey.name === '既有巡禮（年度待確認）' || journey.templeDataVersion === 'legacy-v1' && !journey.firstCheckinAt) return null;
+    return journey.year;
+  };
+
+  function tripChapter(journey, visits, stamp, home, selected = []) {
+    const year = eligibleYear(journey);
+    const confirmed = visits.filter(v=>v.journeyId===journey.id && v.verified===true && !v.deleted);
+    const valid = window.mazuAnnualArchivePolicy.annualVisits(confirmed,year);
+    const result = window.mazuAchievements.calculate(journey.templeSnapshot,valid);
+    const photos = {};
+    for (const side of ['departure','encounter']) {
+      const value = home?.[side];
+      if (selected.includes(side) && value?.photo) photos[side] = normalizeStorySide(side,value);
+    }
+    return {
+      journeyId:journey.id, year, name:journey.name, startedAt:journey.firstCheckinAt || (journey.templeDataVersion==='legacy-v1' && !journey.storyYearConfirmed ? null : journey.createdAt) || null,
+      archivedAt:journey.archivedAt || null, homeRevision:Object.keys(photos).length ? home.revision : null,
+      photos, stampKey:stamp?.key || null, frame:stamp?.frame || null,
+      visits:confirmed.map(v=>({id:v.templeId || v.id, time:v.time || null, reflection:v.reflection || '',
+        counted:valid.includes(v), name:journey.templeSnapshot.find(t=>t.id===(v.templeId || v.id))?.name || v.id})),
+      ids:[...result.complete], achievements:result.achievements.filter(a=>a.unlocked).map(a=>a.id)
+    };
+  }
+
+  function storySources(journeys, visits, rows) {
+    const index = new Map(rows.map(row=>[row.key,row]));
+    const stamps = rows.filter(row=>row.key?.startsWith('encounter:history:') && row.journeyId);
+    const chapters = [];
+    for (const journey of journeys.filter(j=>j.status==='archived')) {
+      const year = eligibleYear(journey);
+      if (!year) continue;
+      const saved = index.get(tripKey(journey.id));
+      const stamp = stamps.find(s=>s.journeyId===journey.id && s.year===year && s.archivedAt===journey.archivedAt);
+      const chapter = saved?.chapter || tripChapter(journey,visits,stamp);
+      if (chapter.year!==year || chapter.journeyId!==journey.id || chapter.archivedAt!==(journey.archivedAt || null)) continue;
+      const linked = stamp && stamp.key===chapter.stampKey ? validateStamp(stamp) : null;
+      chapters.push({...chapter, stamp:linked});
+    }
+    chapters.sort((a,b)=>(a.startedAt || a.archivedAt || '9999').localeCompare(b.startedAt || b.archivedAt || '9999') || a.journeyId.localeCompare(b.journeyId));
+    return {chapters,index};
+  }
+
+  async function readSources() {
+    await open();
+    return tx(['journeys','journeyVisits','journeyMeta'],'readonly',t=>Promise.all(
+      ['journeys','journeyVisits','journeyMeta'].map(name=>getAll(t.objectStore(name)))));
+  }
+
+  async function storyYears() {
+    const [journeys,visits,meta] = await readSources();
+    const {chapters,index} = storySources(journeys,visits,meta);
+    const years = new Set([...chapters.map(c=>c.year),...meta.filter(r=>r.kind==='annual-archive'||r.kind==='story-book').map(r=>r.year)]);
+    return [...years].sort((a,b)=>b-a).map(year=>{
+      const book = index.get(bookKey(year));
+      const legacy = index.get(annualArchiveKey(year));
+      const current = chapters.filter(c=>c.year===year);
+      const saved = new Set(book?.chapters.map(c=>c.journeyId) || []);
+      return {year,book,legacy,deleted:index.has('story-deleted:'+year)||index.has('annual-deleted:'+year),
+        count:current.length,added:current.filter(c=>!saved.has(c.journeyId)).length};
+    });
+  }
+
+  async function getStoryBook(year) {
+    await open();
+    return tx(['journeyMeta'],'readonly',t=>get(t.objectStore('journeyMeta'),bookKey(year)));
+  }
+
+  async function prepareStoryBook(year, selection = {}) {
+    const source = await readSources();
+    const {chapters,index} = storySources(...source);
+    const list = chapters.filter(c=>c.year===year);
+    if (!validStoryYear(year) || !list.length) throw Error('此年度尚無已確認的歷史旅程。');
+    const representative = {};
+    for (const side of ['departure','encounter']) {
+      const available = list.filter(c=>c.photos[side]?.photo);
+      const choice = selection[side] === undefined ? available[side==='departure'?0:available.length-1] :
+        available.find(c=>c.journeyId===selection[side]);
+      if (selection[side] && !choice) throw Error('代表照片已變更，請重新選擇。');
+      representative[side] = choice?.journeyId || null;
+    }
+    const book = {
+      key:bookKey(year),kind:'story-book',schemaVersion:1,year,revision:newRevision(),savedAt:new Date().toISOString(),
+      cover:'watercolor-v1',chapters:list,representative,
+      ids:[...new Set(list.flatMap(c=>c.ids))].sort(),
+      visits:list.reduce((n,c)=>n+c.visits.filter(v=>v.counted).length,0),
+      stampCount:list.filter(c=>c.stamp).length
+    };
+    const preview = structuredClone(book);
+    storyPreviews.set(preview,{
+      book, chapters:list, previous:index.get(book.key)?.revision || null,
+      deleted:index.get('story-deleted:'+year), legacyDeletion:index.get('annual-deleted:'+year)
+    });
+    return preview;
+  }
+
+  async function saveStoryBook(preview, confirmed) {
+    const approved = storyPreviews.get(preview);
+    if (!approved || confirmed!==true) throw Error('請先預覽並確認年度紀念冊。');
+    storyPreviews.delete(preview);
+    const {book} = approved;
+    const names = ['journeys','journeyVisits','journeyMeta'];
+    await tx(names,'readwrite',t=>{
+      const meta = t.objectStore('journeyMeta');
+      const reads = names.map(name=>t.objectStore(name).getAll());
+      reads[2].onsuccess = ()=>{
+        let done=false, unchanged=false;
+        Promise.resolve().then(()=>{
+          const {chapters,index} = storySources(...reads.map(r=>r.result));
+          return Promise.all([
+            sameRecord(chapters.filter(c=>c.year===book.year),approved.chapters),
+            sameRecord(index.get('story-deleted:'+book.year),approved.deleted),
+            sameRecord(index.get('annual-deleted:'+book.year),approved.legacyDeletion)
+          ]);
+        }).then(checks=>{unchanged=checks.every(Boolean);}).catch(()=>{}).finally(()=>{done=true;});
+        const tick=()=>{
+          const keep=meta.get(book.key);
+          keep.onsuccess=()=>{
+            if (!done) return tick();
+            if (!unchanged || (keep.result?.revision || null)!==approved.previous) {
+              transactionErrors.set(t,Error('旅程或紀念冊已變更，請重新預覽。'));
+              t.abort();
+              return;
+            }
+            try {
+              meta.put(book);
+              meta.delete('story-deleted:'+book.year);
+            } catch(error) { transactionErrors.set(t,error); t.abort(); }
+          };
+        };
+        tick();
+      };
+    });
+    storyChanged();
+    return book;
+  }
+
+  async function deleteStoryBook(year, revision) {
+    await tx(['journeyMeta'],'readwrite',t=>{
+      const meta=t.objectStore('journeyMeta');
+      const read=meta.get(bookKey(year));
+      read.onsuccess=()=>{
+        if (!read.result || read.result.revision!==revision) { t.abort(); return; }
+        meta.delete(bookKey(year));
+        meta.put({key:'story-deleted:'+year,year,deletedAt:new Date().toISOString()});
+      };
+    });
+    storyChanged();
+  }
+
+  async function decodeStoryBooks(data) {
+    if (data===undefined) return [];
+    if (data?.schemaVersion!==1 || !Array.isArray(data.records)) throw Error('故事備份格式不正確。');
+    const seen = new Set(), rows = [];
+    const formalId = /^temple_(?:0[1-9]|[12][0-9]|3[0-5])$/;
+    const dateOrMissing = value => value===null || typeof value==='string' && Number.isFinite(Date.parse(value));
+    for (const item of data.records) {
+      if (await jsonFingerprint(item.value)!==item.digest) throw Error('故事備份雜湊不符。');
+      const row = await window.mazuAnnualBackupCodec.decodeRecoveryValue(item.value);
+      if (!isStoryRecord(row) || seen.has(row.key)) throw Error('故事識別重複或不正確。');
+      seen.add(row.key);
+      const trip = row.key.startsWith('story-trip:');
+      const deleted = row.key.startsWith('story-deleted:');
+      if (deleted) {
+        if (!validStoryYear(row.year) || row.key!=='story-deleted:'+row.year || !Number.isFinite(Date.parse(row.deletedAt))) throw Error('故事刪除標記錯誤。');
+      } else {
+        if (row.schemaVersion!==1 || (trip ? row.kind!=='story-trip' || row.key!==tripKey(row.chapter?.journeyId) :
+            row.kind!=='story-book' || !validStoryYear(row.year) || row.key!==bookKey(row.year) ||
+            !text(row.revision,100) || !row.revision || row.cover!=='watercolor-v1' ||
+            !dateOrMissing(row.savedAt) || !isObject(row.representative) || !Array.isArray(row.chapters) || !row.chapters.length)) throw Error('故事快照格式錯誤。');
+        const chapters=trip?[row.chapter]:row.chapters;
+        const ids = new Set();
+        for (const c of chapters) {
+          if (!isObject(c) || !text(c.journeyId,120) || !c.journeyId || ids.has(c.journeyId) || !text(c.name,80) ||
+              !(c.year===null || validStoryYear(c.year)) || (!trip && c.year!==row.year) ||
+              !dateOrMissing(c.startedAt) || !dateOrMissing(c.archivedAt) || !Array.isArray(c.visits) ||
+              !Array.isArray(c.ids) || c.ids.some(id=>typeof id!=='string' || !formalId.test(id)) ||
+              !Array.isArray(c.achievements) || c.achievements.some(id=>!['classic','free','master'].includes(id)) ||
+              !isObject(c.photos) || Object.keys(c.photos).some(side=>!validStorySide(side))) throw Error('旅程故事格式錯誤。');
+          if (c.visits.some(v=>!isObject(v) || !text(v.id,120) || typeof v.counted!=='boolean' ||
+              typeof v.name!=='string' || typeof v.reflection!=='string' || !(v.time===null || typeof v.time==='string'))) throw Error('故事打卡資料格式錯誤。');
+          ids.add(c.journeyId);
+          for (const side of ['departure','encounter']) if (c.photos[side]) {
+            const photo=c.photos[side];
+            normalizeStorySide(side,photo);
+            if (!validAssistantTransform(photo.transform)) throw Error('故事照片構圖錯誤。');
+            await verifyRecoveryImage(photo.photo);
+          }
+          if (c.stamp) {
+            validateStamp(c.stamp);
+            if (c.stamp.journeyId!==c.journeyId || c.stamp.key!==c.stampKey || c.stamp.year!==c.year) throw Error('相遇章關聯不符。');
+            await verifyRecoveryImage(c.stamp.photo);
+          }
+        }
+        if (!trip) {
+          for (const side of ['departure','encounter']) {
+            const id=row.representative[side];
+            if (id!==null && !chapters.some(c=>c.journeyId===id && c.photos[side]?.photo)) throw Error('代表照片關聯錯誤。');
+          }
+          if (stable(row.ids)!==stable([...new Set(chapters.flatMap(c=>c.ids))].sort()) ||
+              row.visits!==chapters.reduce((n,c)=>n+c.visits.filter(v=>v.counted).length,0) ||
+              row.stampCount!==chapters.filter(c=>c.stamp).length) throw Error('年度故事統計不符。');
+        }
+      }
+      rows.push(row);
+    }
+    if (rows.some(row=>row.kind==='story-book' && seen.has('story-deleted:'+row.year))) throw Error('故事刪除狀態衝突。');
+    return rows;
+  }
+
   async function archiveAndCreate(current, options) {
     const next = buildJourney(options.temples, options);
     const expected = await currentStamp();
     if (expected.journeyId !== current.id) throw Error('本次巡禮已變更，請重新確認。');
     if (expected.enabled) await verifyRecoveryImage(expected.photo);
-    await tx(['journeys','journeyMeta'],'readwrite', t => {
+    const selected = options.storyPhotos || [];
+    if (!Array.isArray(selected) || selected.some(side=>!validStorySide(side))) throw Error('照片選擇錯誤。');
+    if (selected.length) {
+      const home = await getHomeStory();
+      if (options.homeRevision!==expected.homeRevision || home?.revision!==expected.homeRevision) throw Error('首頁照片已變更，請重新確認。');
+      for (const side of selected) await verifyRecoveryImage(home[side]?.photo);
+    }
+    if (options.archiveYear!==undefined && options.archiveYear!==null && !validStoryYear(options.archiveYear)) throw Error('本次旅程年度不正確。');
+    await tx(['journeys','journeyMeta','journeyVisits'],'readwrite', t => {
       const journeys = t.objectStore('journeys');
       const meta = t.objectStore('journeyMeta');
+      const visits = t.objectStore('journeyVisits').index('journeyId').getAll(current.id);
       const journey = journeys.get(current.id);
       const home = meta.get(HOME_STORY_KEY);
       const state = meta.get(stampStateKey);
@@ -439,17 +668,26 @@
           if (journey.result?.status !== 'active') throw Error('本次巡禮已封存。');
           checkStampRevision(expected,journey.result,home.result,state.result);
           const archivedAt = new Date().toISOString();
+          const year = options.archiveYear===undefined ? journey.result.year : options.archiveYear;
+          const archived = {...journey.result,year,status:'archived',archivedAt,
+            completedAt:options.completedAt || journey.result.completedAt || null};
+          if (options.archiveYear!==undefined) archived.storyYearConfirmed=year!==null;
+          if (archived.storyYearConfirmed && archived.name==='既有巡禮（年度待確認）') archived.name='既有巡禮';
+          let record = null;
           if (expected.enabled) {
-            const record = stampRecord(journey.result,archivedAt,home.result.encounter.photo,state.result.transform);
+            record = stampRecord(archived,archivedAt,home.result.encounter.photo,state.result.transform);
             meta.add(validateStamp(record));
           }
-          journeys.put({...journey.result,status:'archived',archivedAt,completedAt:options.completedAt || journey.result.completedAt || null});
+          const chapter = tripChapter(archived,visits.result,record,home.result,selected);
+          meta.add({key:tripKey(current.id),kind:'story-trip',schemaVersion:1,chapter});
+          journeys.put(archived);
           journeys.add(next);
           meta.put(stampState(next.id,false));
         } catch (error) { transactionErrors.set(t,error); t.abort(); }
       };
     });
     notifyStamp();
+    storyChanged();
     return next;
   }
   async function saveCertificate(journey, certificate) {
@@ -470,13 +708,15 @@
     const journey = await tx(['journeys'], 'readonly', t => get(t.objectStore('journeys'), journeyId));
     if (!journey) throw new Error('找不到指定旅程。');
     if (journey.status !== 'archived') throw new Error('僅能刪除已封存的歷史旅程。');
-    await tx(['journeys', 'journeyVisits', 'journeyCertificates'], 'readwrite', t => {
+    await tx(['journeys', 'journeyVisits', 'journeyCertificates','journeyMeta'], 'readwrite', t => {
+      t.objectStore('journeyMeta').delete(tripKey(journeyId));
       const index = t.objectStore('journeyVisits').index('journeyId');
       const cursor = index.openCursor(IDBKeyRange.only(journeyId));
       cursor.onsuccess = event => { const row = event.target.result; if (row) { row.delete(); row.continue(); } };
       t.objectStore('journeyCertificates').delete(journeyId);
       t.objectStore('journeys').delete(journeyId);
     });
+    storyChanged();
   }
 
   function validateHomeStory(row) {
@@ -734,6 +974,15 @@
         settings: setting ? codec.validateSettings(setting) : null,
         clock: clock ? codec.validateClock(clock) : null
       };
+      const stories = allMeta.filter(isStoryRecord);
+      if (stories.length) {
+        const records = [];
+        for (const row of stories) {
+          const value = await codec.encodeRecoveryValue(row);
+          records.push({value,digest:await jsonFingerprint(value)});
+        }
+        annualData.storyCollection = {schemaVersion:1,records};
+      }
       const stamps = allMeta.filter(isStampRow);
       if (stamps.length) {
         const records = [];
@@ -879,7 +1128,7 @@
     if ([4,5,6].includes(raw.version)) {
       const codec = window.mazuAnnualBackupCodec, annual = raw.annualData;
       if (raw.type !== 'full' || !codec || !isObject(annual) || annual.schemaVersion !== 1 || !Array.isArray(annual.stories) || !Array.isArray(annual.archives) || !Object.prototype.hasOwnProperty.call(annual, 'settings') || !Object.prototype.hasOwnProperty.call(annual, 'clock')) throw new Error('年度備份資料格式不正確。');
-      if (Object.keys(annual).some(key => !['archives','clock','schemaVersion','settings','stories','markers','uncertainVisitSemantics','baselineHold','assistantCropSemantics','optionalAnnualPhotosSemantics','fixedAssetsSemantics','fixedAssets','omittedTemplePhotosSemantics','personalSettingsSemantics','personalSettings','homePhotoSemantics','homeStory','photoRecoverySemantics','photoRecovery','quarantinedPhotoSemantics','quarantinedPhotos','partialPhotoRescueSemantics','partialPhotoRescueOmissions','encounterCollection'].includes(key)) || ((annual.homePhotoSemantics!==undefined || annual.homeStory!==undefined) && (raw.version!==6 || annual.homePhotoSemantics!==1 || !annual.homeStory)) || ((annual.personalSettingsSemantics!==undefined || annual.personalSettings!==undefined) && (raw.version!==6 || annual.personalSettingsSemantics!==1 || !annual.personalSettings)) || (annual.omittedTemplePhotosSemantics!==undefined && (raw.version!==6 || annual.omittedTemplePhotosSemantics!==1)) || (annual.markers !== undefined && !Array.isArray(annual.markers)) || (annual.uncertainVisitSemantics !== undefined && annual.uncertainVisitSemantics !== 1) || (annual.assistantCropSemantics!==undefined && (raw.version!==6 || annual.assistantCropSemantics!==1)) || (annual.optionalAnnualPhotosSemantics!==undefined && (raw.version!==6 || annual.optionalAnnualPhotosSemantics!==1)) || ((annual.fixedAssetsSemantics!==undefined || annual.fixedAssets!==undefined) && (raw.version!==6 || annual.fixedAssetsSemantics!==1 || !annual.fixedAssets))) throw new Error('年度備份包含無法還原的欄位。');
+      if (Object.keys(annual).some(key => !['archives','clock','schemaVersion','settings','stories','markers','uncertainVisitSemantics','baselineHold','assistantCropSemantics','optionalAnnualPhotosSemantics','fixedAssetsSemantics','fixedAssets','omittedTemplePhotosSemantics','personalSettingsSemantics','personalSettings','homePhotoSemantics','homeStory','photoRecoverySemantics','photoRecovery','quarantinedPhotoSemantics','quarantinedPhotos','partialPhotoRescueSemantics','partialPhotoRescueOmissions','encounterCollection','storyCollection'].includes(key)) || ((annual.homePhotoSemantics!==undefined || annual.homeStory!==undefined) && (raw.version!==6 || annual.homePhotoSemantics!==1 || !annual.homeStory)) || ((annual.personalSettingsSemantics!==undefined || annual.personalSettings!==undefined) && (raw.version!==6 || annual.personalSettingsSemantics!==1 || !annual.personalSettings)) || (annual.omittedTemplePhotosSemantics!==undefined && (raw.version!==6 || annual.omittedTemplePhotosSemantics!==1)) || (annual.markers !== undefined && !Array.isArray(annual.markers)) || (annual.uncertainVisitSemantics !== undefined && annual.uncertainVisitSemantics !== 1) || (annual.assistantCropSemantics!==undefined && (raw.version!==6 || annual.assistantCropSemantics!==1)) || (annual.optionalAnnualPhotosSemantics!==undefined && (raw.version!==6 || annual.optionalAnnualPhotosSemantics!==1)) || ((annual.fixedAssetsSemantics!==undefined || annual.fixedAssets!==undefined) && (raw.version!==6 || annual.fixedAssetsSemantics!==1 || !annual.fixedAssets))) throw new Error('年度備份包含無法還原的欄位。');
       if (annual.baselineHold && (!annual.clock || annual.clock.highestYear < validateBaselineHold(annual.baselineHold).year)) throw new Error('年度基準保護資料不一致。');
       if (visits.some(row=>row.annualTimeUncertain === true || row.annualAssignedYear != null) && annual.uncertainVisitSemantics !== 1) throw new Error('備份缺少年度待釐清相容標記。');
       let photoRecovery=[];if(annual.photoRecoverySemantics!==undefined||annual.photoRecovery!==undefined){if(raw.version!==6||annual.photoRecoverySemantics!==1||!Array.isArray(annual.photoRecovery)||!annual.photoRecovery.length||annual.photoRecovery.length>100)throw new Error('照片保護備份格式不正確。');photoRecovery=await Promise.all(annual.photoRecovery.map(async item=>{if(!isObject(item)||Object.keys(item).sort().join(',')!=='photoHash,previousHash,value')throw new Error('照片保護備份驗證資料不正確。');const row=await codec.decodeRecoveryValue(item.value);if(!isImageBlob(row?.photo)||!isImageBlob(row?.previous?.photo)||stable(await blobFingerprint(row.photo))!==stable(item.photoHash)||stable(await blobFingerprint(row.previous.photo))!==stable(item.previousHash))throw new Error('照片保護備份雜湊不一致。');await verifyRecoveryImage(row.photo);await verifyRecoveryImage(row.previous.photo);return row}));const ids=new Set();for(const row of photoRecovery){if(!isObject(row)||row.kind!=='home-photo-stage'||row.schemaVersion!==1||typeof row.key!=='string'||!row.key.startsWith('home-photo-stage:')||ids.has(row.key)||!validStorySide(row.side)||typeof row.previousRevision!=='string'||!isImageBlob(row.photo)||!isObject(row.previous)||!isImageBlob(row.previous.photo))throw new Error('照片保護備份資料不正確。');ids.add(row.key)}}
@@ -953,7 +1202,12 @@
       pilgrimageStories = stories;
       if (annual.encounterCollection !== undefined && raw.version !== 6) throw Error('相遇收藏需要新版備份。');
       const stamps = annual.encounterCollection === undefined ? [] : await decodeStamps(annual.encounterCollection, journeys, homeStory);
-      annualData = { stamps, archives, markers, fixedAssets, homeStory, photoRecovery, quarantinedPhotos, partialPhotoRescueOmissions, personalSettings:annual.personalSettings ? clone(validatePersonalRow(annual.personalSettings)) : null, omittedTemplePhotosSemantics: omittedPhotos ? 1 : undefined, settings: annual.settings == null ? null : codec.validateSettings(annual.settings), clock: annual.clock == null ? null : codec.validateClock(annual.clock), baselineHold:annual.baselineHold == null ? null : validateBaselineHold(annual.baselineHold) };
+      if (annual.storyCollection!==undefined && raw.version!==6) throw Error('故事合集需要新版備份。');
+      const books=await decodeStoryBooks(annual.storyCollection);
+      for (const row of books.filter(row=>row.kind==='story-trip')) {
+        if (!journeys.some(j=>j.id===row.chapter.journeyId && j.status==='archived' && j.archivedAt===row.chapter.archivedAt && eligibleYear(j)===row.chapter.year)) throw Error('故事旅程關聯錯誤。');
+      }
+      annualData = { books, stamps, archives, markers, fixedAssets, homeStory, photoRecovery, quarantinedPhotos, partialPhotoRescueOmissions, personalSettings:annual.personalSettings ? clone(validatePersonalRow(annual.personalSettings)) : null, omittedTemplePhotosSemantics: omittedPhotos ? 1 : undefined, settings: annual.settings == null ? null : codec.validateSettings(annual.settings), clock: annual.clock == null ? null : codec.validateClock(annual.clock), baselineHold:annual.baselineHold == null ? null : validateBaselineHold(annual.baselineHold) };
     }
     return { version: raw.version, type: raw.type === 'journey' ? 'journey' : 'full', exportedAt: text(raw.exportedAt, 80) ? raw.exportedAt : null, journeys, visits, certificates, pilgrimageStories, annualData };
   }
@@ -1170,6 +1424,12 @@
     let annualDecisions = [], annualSettingsDecision = null, annualClockDecision = null, annualHoldDecision = null, addedArchives = 0;
     const markerAdditions = [];
     if ([4,5,6].includes(backupData.version)) {
+      for (const row of backupData.annualData.books) {
+        const local=metaByKey.get(row.key);
+        if (local && !await sameRecord(local,row)) throw Error('本機故事與備份不同，已保留本機資料。');
+        if (row.kind==='story-book' && metaByKey.has('story-deleted:'+row.year) ||
+            row.key.startsWith('story-deleted:') && metaByKey.has(bookKey(row.year))) throw Error('故事刪除狀態衝突。');
+      }
       for (const row of backupData.annualData.stamps) {
         const local = metaByKey.get(row.key);
         if (local && !await sameRecord(local,row)) throw Error('本機相遇紀念章不同，已保留本機資料。');
@@ -1303,6 +1563,9 @@
         if (annualTest) {
           const localKeys=new Set(currentMetaForWrite.map(row=>row.key));
           for(const row of [...(data.annualData.photoRecovery||[]),...(data.annualData.quarantinedPhotos||[])] ){if(localKeys.has(row.key))throw new Error('照片保護資料已存在，停止還原。');metaStore.add(row)}
+          for (const row of data.annualData.books) {
+            if (!localKeys.has(row.key)) metaStore.add(row);
+          }
           const incoming = data.annualData.stamps;
           if (options.restoreActive && preview.allowRestoreActive && localKeys.has(stampStateKey)) throw Error('目前相遇章已存在，請保留本機旅程。');
           for (const row of incoming) {
@@ -1426,6 +1689,7 @@
       [journeysRead, visitsRead, certsRead, metaRead].forEach(read => { read.onsuccess = recheck; });
     });
     notifyStamp();
+    storyChanged();
     if (data.annualData?.homeStory) window.dispatchEvent(new CustomEvent('mazu-home-story-changed'));
     if (data.annualData?.personalSettings) personalNotify();
     if (importedStories) window.dispatchEvent(new CustomEvent('mazu-pilgrimage-story-changed', { detail: { restored: true } }));
@@ -1433,6 +1697,7 @@
   }
 
   window.mazuJourneys = {
+    storyYears, getStoryBook, prepareStoryBook, saveStoryBook, deleteStoryBook,
     currentStamp, saveStamp, stampHistory, readStamp, deleteStamp, ensureStampMigration,
     open, initialize, list, active, visits, saveVisit, removeVisit, archiveAndCreate, deleteArchivedJourney,
     backup, inspectBackup, importBackup, inspectPhotoProtection, getCertificate, saveCertificate, buildJourney, getPersonalSettings, setPersonalSetting, getHomeStory, saveHomeStorySide, deleteHomeStorySide,

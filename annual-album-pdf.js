@@ -15,7 +15,157 @@
     g.drawImage(template,0,0,Wb,Hb);drawPhoto(photos.departure,masks.departure);
     clip(masks.frame,()=>g.drawImage(template,0,0,Wb,Hb));drawPhoto(photos.encounter,masks.encounter);clip(masks.tape,()=>g.drawImage(template,0,0,Wb,Hb));return canvas;
   }
-  async function create(year){
+  async function createStoryPdf(book) {
+    const layout = window.mazuStoryLayout;
+    const pdf = new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+    const [cover,background] = await Promise.all([image(layout.cover),image(layout.background)]);
+    const width=1055,height=1491,left=107,right=948,top=153,bottom=1260;
+    const canvas=document.createElement('canvas');
+    canvas.width=width; canvas.height=height;
+    const g=canvas.getContext('2d');
+    const family='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+    let pages=0, y=top, headingText='', occupied=false;
+
+    function font(size, bold=false) { g.font=(bold?'bold ':'')+size+'px '+family; }
+    function write(value,x,baseline,size,colour=BROWN,bold=false,align='left') {
+      font(size,bold); g.textAlign=align; g.fillStyle=colour; g.fillText(value,x,baseline);
+    }
+    function fittedImage(img,x,y,w,h) {
+      const scale=Math.min(w/img.naturalWidth,h/img.naturalHeight);
+      const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;
+      g.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);
+    }
+    function finish(inner=true) {
+      if (pages) pdf.addPage();
+      if (inner) {
+        pdf.addImage(background,'WEBP',0,0,210,297,'story-background','FAST');
+        write(String(pages+1),width/2,1414,23,BROWN,false,'center');
+      }
+      pdf.addImage(canvas,inner?'PNG':'JPEG',0,0,210,297,undefined,'FAST');
+      pages++;
+      g.clearRect(0,0,width,height);
+      y=top; occupied=false;
+    }
+    function headingLines(title) {
+      font(39,true);
+      return wrap(g,title,right-left);
+    }
+    function heading(title,lines=headingLines(title)) {
+      if (occupied) y+=24;
+      for (const line of lines) {
+        write(line,left,y+39,39,RED,true);
+        y+=51;
+      }
+      g.fillStyle=GOLD; g.fillRect(left,y+2,68,3);
+      y+=27;
+    }
+    function fit(needed) {
+      if (y+needed<=bottom) return;
+      if (!occupied) throw Error('紀念冊內容超出可用頁面。');
+      finish();
+      heading(headingText+'（續）');
+      if (y+needed>bottom) throw Error('紀念冊內容超出可用頁面。');
+    }
+    function paragraph(value) {
+      font(31);
+      const lines=wrap(g,value,right-left);
+      for (const line of lines) {
+        fit(43);
+        write(line,left,y+31,31);
+        y+=43;
+        occupied=true;
+      }
+      y+=14;
+    }
+    function photoSize(items) {
+      return items.length===2 ? {w:392,h:294} : {w:515,h:345};
+    }
+    async function photos(items) {
+      const {w,h}=photoSize(items);
+      fit(h+92);
+      for (const [i,item] of items.entries()) {
+        const url=URL.createObjectURL(item.entry.photo);
+        try {
+          const img=await image(url);
+          const x=width/2+(i-(items.length-1)/2)*(w+26)-w/2;
+          const top=y+47;
+          g.fillStyle='#e4cda7'; g.fillRect(x-9,top-9,w+18,h+25);
+          g.fillStyle='#fffefb'; g.fillRect(x-7,top-7,w+14,h+21);
+          g.save();
+          g.beginPath(); g.rect(x,top,w,h); g.clip();
+          g.fillStyle='#f3e5cf'; g.fillRect(x,top,w,h);
+          const {transform:t}=item.entry;
+          const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight)*t.scale;
+          const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;
+          g.drawImage(img,x+(w-iw)/2+t.x*w/100,top+(h-ih)/2+t.y*h/100,iw,ih);
+          g.restore();
+          write(item.label,x+w/2,y+27,27,RED,true,'center');
+        } finally { URL.revokeObjectURL(url); }
+      }
+      y+=h+92;
+      occupied=true;
+    }
+    async function grid(items, encounter=false) {
+      const columns=encounter?3:5;
+      const cell=(right-left)/columns;
+      const size=encounter?177:100;
+      for (let i=0;i<items.length;i+=columns) {
+        const row=items.slice(i,i+columns);
+        font(25);
+        const labels=row.map(item=>wrap(g,item.label,cell-14));
+        const needed=size+33+Math.max(...labels.map(lines=>lines.length))*34;
+        fit(needed);
+        for (const [j,item] of row.entries()) {
+          const x=width/2+(j-(row.length-1)/2)*cell;
+          if (encounter) {
+            const stamp=document.createElement('canvas');
+            stamp.width=stamp.height=1024;
+            await window.mazuEncounterRenderer.drawRecord(stamp,item.record);
+            g.drawImage(stamp,x-size/2,y,size,size);
+          } else fittedImage(await image(item.src),x-size/2,y,size,size);
+          labels[j].forEach((line,k)=>write(line,x,y+size+30+k*34,25,BROWN,false,'center'));
+        }
+        y+=needed;
+        occupied=true;
+      }
+    }
+    function firstHeight(block) {
+      if (block.type==='photos') return photoSize(block.items).h+92;
+      if (block.type==='grid') return 190;
+      if (block.type==='stamps') return 290;
+      return 86;
+    }
+
+    fittedImage(cover,0,0,width,height);
+    write(book.year+' 年',width/2,143,57,'#93612e',true,'center');
+    write(layout.title,width/2,246,82,'#842d23',true,'center');
+    write(layout.subtitle,width/2,322,46,'#843e2a',false,'center');
+    write(layout.tagline,width/2,395,34,'#76462d',false,'center');
+    finish(false);
+    for (const section of layout.sections(book)) {
+      headingText=section.heading;
+      const lines=headingLines(headingText);
+      const [first,second]=section.blocks;
+      // Keep a chapter heading, date and its first photo group together.
+      const introduction=first?.text && second?.type==='photos' ? 57+firstHeight(second) : firstHeight(first);
+      if (occupied && y+24+lines.length*51+27+introduction>bottom) finish();
+      heading(headingText,lines);
+      for (const block of section.blocks) {
+        if (block.type==='photos') await photos(block.items);
+        else if (block.type==='grid') await grid(block.items);
+        else if (block.type==='stamps') await grid(block.items,true);
+        else paragraph(block.text);
+      }
+    }
+    if (occupied) finish();
+    return {blob:pdf.output('blob'),pages,filename:'我的朝聖之路-'+book.year+'.pdf'};
+  }
+
+  async function create(year,options={}){
+    if (!options.legacy) {
+      const book=await window.mazuJourneys.getStoryBook(year);
+      if (book) return createStoryPdf(book);
+    }
     if(!window.jspdf?.jsPDF)throw new Error('PDF 模組無法載入，請稍後重試。');
     const snapshot=await mazuAnnualArchiveStore.get(year);if(!snapshot)throw new Error('找不到已封存年度紀念冊。');
     const assets=await mazuFixedAssetCodec.openYear(year),urls=[];try{

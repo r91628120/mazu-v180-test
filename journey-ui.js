@@ -76,8 +76,52 @@
     title:'歷史護照',summary:'已完成 '+completed+' 本・共 '+history.length+' 本',unit:'本',empty:'尚無歷年巡禮',
     render(body,rows){body.className='journey-cards';body.innerHTML=rows.map(row=>row.card).join('');}
   }); if (existingBackup) box.querySelector('.journey-backup-card')?.remove(); }
-  function archivePrompt() { const p = currentProgress(state.journey); const d = dialog(); d.innerHTML = `<h2>開啟新巡禮護照</h2><div class="info-body"><p>本次已收藏 ${p.count}／${p.total} 枚。已啟用的相遇紀念章將收入收藏館。新旅程的相遇章會恢復灰色，首頁照片仍保留。</p><label>新旅程年度<input id="newJourneyYear" type="number" min="2000" max="2100" value="${new Date().getFullYear()}"></label><label>新旅程名稱<input id="newJourneyName" maxlength="40" value="${new Date().getFullYear()} 年巡禮"></label></div><button type="button" class="journey-button primary" data-confirm-archive>封存目前護照並建立新護照</button><button type="button" class="secondary" data-close-journey>取消</button>`; d.showModal(); }
-  async function archive() { const year = Number(document.getElementById('newJourneyYear').value); const name = document.getElementById('newJourneyName').value.trim(); if (!Number.isInteger(year) || !name) return; const p = currentProgress(state.journey); const next = await window.mazuJourneys.archiveAndCreate(state.journey, { year, name, temples: state.temples, completedAt: p.count === p.total && p.total ? new Date().toISOString() : null }); dialog().close(); document.dispatchEvent(new CustomEvent('mazu-switch-journey', { detail: next })); }
+  async function archivePrompt() {
+    const current = state.journey;
+    const home=await window.mazuJourneys.getHomeStory();
+    if (current.id!==state.journey?.id) return;
+    const p = currentProgress(state.journey); const d = dialog(); d.innerHTML = `<h2>開啟新巡禮護照</h2><div class="info-body"><p>本次已收藏 ${p.count}／${p.total} 枚。已啟用的相遇紀念章將收入收藏館。新旅程的相遇章會恢復灰色，首頁照片仍保留。</p><label>新旅程年度<input id="newJourneyYear" type="number" min="2000" max="2100" value="${new Date().getFullYear()}"></label><label>新旅程名稱<input id="newJourneyName" maxlength="40" value="${new Date().getFullYear()} 年巡禮"></label></div><button type="button" class="journey-button primary" data-confirm-archive>封存目前護照並建立新護照</button><button type="button" class="secondary" data-close-journey>取消</button>`; d.dataset.homeRevision=home?.revision || '';
+    d.dataset.archiveJourney=current.id;
+    const box=d.querySelector('.info-body');
+    const yearLabel=document.createElement('label'), archiveYear=document.createElement('input');
+    archiveYear.type='number'; archiveYear.min='1900'; archiveYear.max='9999'; archiveYear.id='archiveStoryYear';
+    archiveYear.placeholder='留空表示年度待確認';
+    archiveYear.value=current.name==='既有巡禮（年度待確認）' ? '' : current.year ?? '';
+    yearLabel.append('確認本次巡禮年度',archiveYear);
+    box.prepend(yearLabel);
+    const urls=[];
+    d.addEventListener('close',()=>urls.forEach(url=>URL.revokeObjectURL(url)),{once:true});
+    for (const side of ['departure','encounter']) {
+      if (!home?.[side]?.photo) continue;
+      const label=document.createElement('label'), input=document.createElement('input');
+      input.type='checkbox'; input.value=side; input.dataset.storyPhoto='';
+      label.append(input,'本次旅程使用首頁'+(side==='departure'?'啟程':'遇見')+'照片與心得');
+      const img=document.createElement('img');
+      img.alt=side==='departure'?'首頁啟程照片':'首頁遇見照片';
+      img.className='story-archive-choice';
+      const url=URL.createObjectURL(home[side].photo);
+      urls.push(url); img.src=url;
+      label.append(img); box.append(label);
+    }
+    d.showModal(); }
+  async function archive() {
+    const d=dialog();
+    const current=state.journey;
+    if (d.dataset.archiveJourney!==current?.id) throw Error('目前旅程已變更。');
+    const yearInput=d.querySelector('#newJourneyYear');
+    const archivedYear=d.querySelector('#archiveStoryYear');
+    const name=d.querySelector('#newJourneyName').value.trim();
+    if (!yearInput.value || !yearInput.checkValidity() || !archivedYear.checkValidity() || !name) throw Error('請確認旅程年度及名稱。');
+    const p=currentProgress(current);
+    const next=await window.mazuJourneys.archiveAndCreate(current,{
+      year:Number(yearInput.value),archiveYear:archivedYear.value ? Number(archivedYear.value) : null,
+      name,temples:state.temples,homeRevision:d.dataset.homeRevision || null,
+      storyPhotos:[...d.querySelectorAll('[data-story-photo]:checked')].map(input=>input.value),
+      completedAt:p.count===p.total && p.total ? new Date().toISOString() : null
+    });
+    d.close();
+    document.dispatchEvent(new CustomEvent('mazu-switch-journey',{detail:next}));
+  }
   async function deletePrompt(id) { const journey = (await window.mazuJourneys.list()).find(j => j.id === id); if (!journey || journey.status !== 'archived') return; const visits = await visitsFor(journey); const count = journey.templeSnapshot.filter(t => valid(visits.find(v => v.id === t.id))).length; const d = dialog(); d.innerHTML = `<h2>永久刪除歷史旅程</h2><div class="info-body"><p><strong>${esc(title(journey))}</strong>｜已收藏 ${count}／${journey.targetCount} 枚</p><p>將刪除此旅程的護照、打卡紀錄、照片、心得、紀念章收藏與紀念證書。其他旅程、目前巡禮、系統設定與巡禮紀念章圖片不受影響。</p><p class="delete-warning">刪除後無法直接復原，建議先建立旅程備份。</p><label>請輸入「確認刪除」<input id="deleteConfirmText" autocomplete="off"></label></div><button type="button" class="journey-button danger" data-confirm-delete disabled>永久刪除歷史旅程</button><button type="button" class="secondary" data-close-journey>取消</button>`; d.dataset.deleteJourney = journey.id; d.showModal(); }
   async function deleteJourney() { const d = dialog(); if (document.getElementById('deleteConfirmText')?.value !== '確認刪除') return; try { await window.mazuJourneys.deleteArchivedJourney(d.dataset.deleteJourney); d.close(); await render(); } catch (error) { alert(error.message || '刪除失敗，未變更任何資料。'); } }
   function importPrompt(preview, filename) {
@@ -217,7 +261,7 @@
     async function refresh() {
       const database = await window.mazuJourneys.open();
       const [rows,visitRows] = await new Promise((resolve, reject) => { const transaction = database.transaction(['journeyMeta','journeyVisits']), req = transaction.objectStore('journeyMeta').getAll(), vr=transaction.objectStore('journeyVisits').getAll(); transaction.oncomplete=()=>resolve([req.result,vr.result]); transaction.onabort=()=>reject(transaction.error); });
-      const years = [...new Set(rows.filter(row => row?.kind === 'annual-archive' || row?.kind === 'pilgrimage-story' && !(row.systemBlank === true && row.departure === null && row.encounter === null && Object.keys(row).every(key => ['key','kind','schemaVersion','year','createdAt','updatedAt','departure','encounter','systemBlank','revision'].includes(key)))).map(row => row.year).filter(Number.isInteger))].filter(year => !rows.some(row => row.key === `annual-deleted:${year}`)).sort((a,b) => b-a);
+      const years = [...new Set(rows.filter(row => row?.kind === 'story-book' || row?.kind === 'annual-archive' || row?.kind === 'pilgrimage-story' && !(row.systemBlank === true && row.departure === null && row.encounter === null && Object.keys(row).every(key => ['key','kind','schemaVersion','year','createdAt','updatedAt','departure','encounter','systemBlank','revision'].includes(key)))).map(row => row.year).filter(Number.isInteger))].filter(year => !rows.some(row => row.key === `annual-deleted:${year}`)).sort((a,b) => b-a);
       select.replaceChildren(...years.map(year => new Option(`${year} 年`, String(year))));
       select.disabled = !years.length; action.disabled = !years.length;
       section.querySelector('[data-album-empty]').hidden = Boolean(years.length);
@@ -241,6 +285,15 @@
       if (!Number.isInteger(year) || action.disabled) return;
       action.disabled = true;
       try {
+        const book=await window.mazuJourneys.getStoryBook(year);
+        if (book) {
+          if (confirm('刪除 '+year+' 年故事紀念冊？歷史旅程與相遇章會保留。') && confirm('再次確認刪除年度故事紀念冊。')) {
+            await window.mazuJourneys.deleteStoryBook(year,book.revision);
+            message.textContent='年度故事紀念冊已刪除。';
+            await refresh();
+          }
+          return;
+        }
         const preview = await store.inspectDeletion(year), d = dialog();
         d.innerHTML = `<h2>刪除 ${year} 年紀念冊</h2><div class="info-body"><p>將刪除此年度的草稿、封存快照、年度照片、裁切與心得；刪除後無法直接復原。</p><p>原始宮廟打卡、照片、心得及正式紀念章會保留。建議先建立朝聖紀念備份。</p><button type="button" class="journey-button" data-album-backup>朝聖紀念備份</button></div><button type="button" class="journey-button" data-album-next>繼續刪除</button><button type="button" class="secondary" data-album-cancel>取消</button>`;
         const handle = async event => {
@@ -288,7 +341,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { setupAnnualManagement().catch(() => {}); }, { once:true });
   else setupAnnualManagement().catch(() => {});
   document.addEventListener('mazu-render', e => { state = e.detail; render(); });
-  document.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-archive-journey')) archivePrompt(); if (b.hasAttribute('data-confirm-archive')) {
+  document.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-archive-journey')) archivePrompt().catch(error=>alert(error.message)); if (b.hasAttribute('data-confirm-archive')) {
     b.disabled = true;
     try { await archive(); }
     catch (error) { alert(error.message || '封存失敗，請重新確認。'); }

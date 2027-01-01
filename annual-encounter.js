@@ -45,7 +45,7 @@
       paint(canvas,person,frame,transform,frameSource === cute);
     } finally { URL.revokeObjectURL(url); }
   }
-  window.mazuEncounterRenderer = Object.freeze({draw});
+  window.mazuEncounterRenderer = Object.freeze({draw,drawRecord});
 
   async function drawRecord(canvas, record) {
     const url = record.artwork && URL.createObjectURL(record.artwork);
