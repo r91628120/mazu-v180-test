@@ -220,6 +220,7 @@
   }
   const active = async () => (await list()).find(journey => journey.status === 'active');
   const visits = async journeyId => (await tx(['journeyVisits'], 'readonly', t => getAll(t.objectStore('journeyVisits')))).filter(visit => visit.journeyId === journeyId && !visit.deleted);
+  const getCertificate = async id => tx(['journeyCertificates'],'readonly',t=>get(t.objectStore('journeyCertificates'),id));
   const certificates = async () => tx(['journeyCertificates'], 'readonly', t => getAll(t.objectStore('journeyCertificates')));
 
   async function saveVisit(journey, visit) {
@@ -1434,7 +1435,7 @@
   window.mazuJourneys = {
     currentStamp, saveStamp, stampHistory, readStamp, deleteStamp, ensureStampMigration,
     open, initialize, list, active, visits, saveVisit, removeVisit, archiveAndCreate, deleteArchivedJourney,
-    backup, inspectBackup, importBackup, inspectPhotoProtection, saveCertificate, buildJourney, getPersonalSettings, setPersonalSetting, getHomeStory, saveHomeStorySide, deleteHomeStorySide,
+    backup, inspectBackup, importBackup, inspectPhotoProtection, getCertificate, saveCertificate, buildJourney, getPersonalSettings, setPersonalSetting, getHomeStory, saveHomeStorySide, deleteHomeStorySide,
     taiwanYear, getPilgrimageStory, ensurePilgrimageStory, listPilgrimageStories, savePilgrimageStorySide, deletePilgrimageStorySide
   };
 })();
