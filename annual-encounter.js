@@ -14,6 +14,8 @@
   const cute = asset + 'encounter-stamp-frame-cute.webp';
   const journeys = window.mazuJourneys;
   let current, currentFile, gallery, section, renderId = 0;
+  // Only the draft is persistent. A new revision, another journey or a reload closes the preview.
+  let previewRevision = null;
   const date = time => new Date(time).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'});
   const canvasFor = () => {
     const canvas = document.createElement('canvas');
@@ -156,13 +158,21 @@
         unit:'枚',empty:'尚未收藏相遇紀念章。',render:thumbnails
       });
       host.replaceChildren();
-      state.textContent = data.enabled ? '本次相遇紀念章' : '等待下一次相遇';
+      const ready = data.enabled && Boolean(data.photo);
+      const preview = ready && previewRevision === data.revision;
+      if (!preview) previewRevision = null;
+      state.textContent = preview ? '本次相遇紀念章' : ready ? '照片已備妥・等待封存' : '等待下一次相遇';
+      const toggle = section.querySelector('[data-preview-stamp]');
+      toggle.hidden = !ready;
+      toggle.disabled = !ready;
+      toggle.textContent = preview ? '收合彩色預覽，恢復灰色' : '預覽彩色紀念章';
+      toggle.setAttribute('aria-expanded',String(preview));
       section.querySelector('[data-use-home]').hidden = data.enabled;
       section.querySelector('[data-use-home]').disabled = !data.photo;
       section.querySelector('[data-new-photo]').disabled = false;
       section.querySelector('[data-new-photo]').textContent = data.enabled ? '更換照片' : '選擇新的遇見照片';
-      for (const button of section.querySelectorAll('[data-active]')) button.hidden = !data.enabled;
-      if (!data.enabled) {
+      for (const button of section.querySelectorAll('[data-active]')) button.hidden = !preview;
+      if (!preview) {
         const locked = document.createElement('img');
         locked.src = cute;
         locked.alt = '灰色相遇紀念章';
@@ -185,6 +195,7 @@
       status.textContent = '';
     } catch(error) {
       if (token !== renderId) return;
+      previewRevision = null;
       status.textContent = error.message;
       section.querySelector('[data-retry]').hidden = false;
       section.querySelector('[data-retry]').disabled = false;
@@ -262,7 +273,7 @@
     section = document.createElement('section');
     section.className = 'annual-encounter';
     section.id = 'annualEncounter';
-    section.innerHTML = '<h3>第36枚・相遇紀念章</h3><div data-encounter-image></div><p data-encounter-state></p><div class="encounter-controls"><button data-use-home>使用首頁遇見照片</button><button data-new-photo>選擇新的遇見照片</button><input type="file" accept="image/*" hidden aria-label="選擇遇見照片"><button data-encounter-edit data-active hidden>調整圓形照片構圖</button><button data-encounter-share data-active hidden>分享圖片</button><button data-encounter-save data-active hidden>儲存圖片</button><button data-retry hidden>重新載入</button></div><p role="status" data-encounter-status></p><div data-stamp-history></div>';
+    section.innerHTML = '<h3>第36枚・相遇紀念章</h3><div data-encounter-image></div><p data-encounter-state></p><div class="encounter-controls"><button data-use-home>使用首頁遇見照片</button><button data-new-photo>選擇新的遇見照片</button><input type="file" accept="image/*" hidden aria-label="選擇遇見照片"><button data-preview-stamp hidden aria-expanded="false">預覽彩色紀念章</button><button data-encounter-edit data-active hidden>調整圓形照片構圖</button><button data-encounter-share data-active hidden>分享圖片</button><button data-encounter-save data-active hidden>儲存圖片</button><button data-retry hidden>重新載入</button></div><p role="status" data-encounter-status></p><div data-stamp-history></div>';
     host.after(section);
     gallery = section.querySelector('[data-stamp-history]');
     const input = section.querySelector('input');
@@ -287,6 +298,10 @@
       busy = true;
       try {
         if (button.hasAttribute('data-retry')) await refresh();
+        else if (button.hasAttribute('data-preview-stamp')) {
+          previewRevision = previewRevision === current.revision ? null : current.revision;
+          await refresh();
+        }
         else if (button.hasAttribute('data-new-photo')) { selected=current; input.click(); }
         else if (button.hasAttribute('data-use-home')) await journeys.saveStamp(current,current.transform);
         else if (button.hasAttribute('data-encounter-edit')) await openEditor(current);
@@ -301,6 +316,7 @@
   window.addEventListener('mazu-encounter-changed',refresh);
   window.addEventListener('mazu-photo-reload',refresh);
   window.addEventListener('mazu-pilgrimage-story-changed',event=>{ if(event.detail?.restored) refresh(); });
+  window.addEventListener('pagehide',()=>{previewRevision=null;});
   window.addEventListener('pageshow',event=>{if(event.persisted) refresh();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden) refresh();});
 })();

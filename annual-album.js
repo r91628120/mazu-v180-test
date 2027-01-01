@@ -8,6 +8,17 @@
   function cleanup(){epoch++;for(const url of images.splice(0))URL.revokeObjectURL(url);artwork?.dispose();artwork=null;}
   function photo(blob){const url=URL.createObjectURL(blob);images.push(url);return url}
   function addImage(parent,src,alt){const img=e('img');img.src=src;img.alt=alt;img.loading='lazy';parent.append(img);return img}
+  function storyPhotos(items) {
+    const group=e('div','story-photo-group');
+    for (const item of items) {
+      const figure=e('figure','story-photo-card');
+      const frame=e('div','story-photo-frame');
+      addImage(frame,photo(item.entry.photo),item.label);
+      figure.append(frame,e('figcaption','',item.label));
+      group.append(figure);
+    }
+    return group;
+  }
   async function readAlbum(year){
     cleanup();const token=epoch, snapshot=await store.get(year);if(!snapshot)throw new Error('找不到年度封存紀念冊。');
     const assets=await window.mazuFixedAssetCodec.openYear(year);if(token!==epoch){assets.dispose();return}artwork=assets;
@@ -16,8 +27,10 @@
     const body=e('div','album-reader-body'),close=e('button','album-close','關閉紀念冊');close.type='button';close.onclick=()=>dialog.close();body.append(close);
     const cover=e('section','album-cover');cover.append(e('p','album-brand','媽祖智慧打卡'),e('h2','',String(year)+' 年'),e('h3','','我的年度朝聖紀念冊'),e('p','album-english','My Pilgrimage Memories'),e('p','','從啟程到遇見，珍藏每一步的感動。'));const name=(settings['mazu_passport_name_v1']||'').trim();if(name)cover.append(e('p','album-name',name));body.append(cover);
     if(assets.status==='legacy')body.append(e('p','album-note','此年度原始素材版本未記錄，使用可取得的相容素材。'));
-    const story=e('section','album-story');story.append(e('h2','','我的朝聖故事'));const board=e('div','story-board album-board');for(const cls of ['story-template','story-template-encounter','story-template-tape']){const img=addImage(board,assets.url('./assets/pilgrimage-story/pilgrimage-story-template.webp'),'');img.className=cls;}
-    for(const side of ['departure','encounter']){const value=snapshot.story?.[side];if(value?.photo instanceof Blob){const wrapper=e('div','story-photo '+side),img=addImage(wrapper,photo(value.photo),side==='departure'?'啟程照片':'遇見照片');const t=value.transform||{};img.style.setProperty('--story-x',`${t.x||0}%`);img.style.setProperty('--story-y',`${t.y||0}%`);img.style.setProperty('--story-scale',String(t.scale||1));img.onload=()=>{if(!img.naturalWidth||!img.naturalHeight||!board.clientWidth||!board.clientHeight)return;const w=board.clientWidth/img.naturalWidth,h=board.clientHeight/img.naturalHeight;img.style.setProperty('--story-cover',String(Math.max(w,h)/Math.min(w,h)))};board.append(wrapper)}}story.append(board);
+    const story=e('section','album-story');story.append(e('h2','','我的朝聖故事'));
+    const original = ['departure','encounter'].filter(side=>snapshot.story?.[side]?.photo instanceof Blob)
+      .map(side=>({entry:snapshot.story[side],label:sides[side]}));
+    if (original.length) story.append(storyPhotos(original));
     for(const side of ['departure','encounter']){const row=snapshot.story?.[side];if(row?.mood||row?.reflection){const card=e('article','album-reflection');card.append(e('h3','',side==='departure'?'啟程':'遇見'));if(row.mood)card.append(e('p','',row.mood));if(row.reflection)card.append(e('p','album-text',row.reflection));story.append(card)}}body.append(story);
     const ids=[...new Set((snapshot.formalTempleIds||[]).filter(id=>/^temple_(?:0[1-9]|[12][0-9]|3[0-5])$/.test(id)))].sort();if(ids.length){const sec=e('section','album-stamps');sec.append(e('h2','','我的巡禮紀念章'),e('p','',`年度收藏 ${ids.length}／35`));const grid=e('div','album-grid');for(const id of ids){const card=e('article','album-stamp'),temple=[...journeys.flatMap(j=>j.templeSnapshot||[]),...(window.mazuPilgrimage?.getState?.().temples||[])].find(t=>t.id===id);addImage(card,assets.url(`./images/stamps/${id}.webp`),`${temple?.name||'宮廟'}紀念章`);card.append(e('p','',temple?.name||'宮廟紀念章')); grid.append(card)}sec.append(grid);body.append(sec)}
     const unlocked=(snapshot.lifetimeAchievements||[]).filter(v=>v.unlocked);const encounter=snapshot.status==='archived'&&snapshot.story?.encounter?.photo instanceof Blob; if(unlocked.length||encounter){const sec=e('section','album-honours');sec.append(e('h2','','朝聖的榮耀與感動'));const grid=e('div','album-grid');for(const row of unlocked){const def=window.mazuAchievements.DEFINITIONS.find(d=>d.id===row.id);if(!def)continue;const card=e('article','album-stamp');addImage(card,assets.url(def.asset),def.title);card.append(e('p','',`${def.title}（累積成就）`));grid.append(card)}if(encounter){const card=e('article','album-stamp'),canvas=e('canvas');canvas.width=canvas.height=1024;card.append(canvas);grid.append(card);if(!window.mazuEncounterRenderer?.draw)throw new Error('相遇紀念章圖片模組無法載入。');await window.mazuEncounterRenderer.draw(canvas,snapshot.story.encounter.photo,snapshot.stampTransform||{x:0,y:0,scale:1},assets.url('./assets/pilgrimage-story/encounter-stamp-frame.webp'));if(token!==epoch)return;card.append(e('p','','年度相遇紀念章'))}if(grid.childNodes.length){sec.append(grid);body.append(sec)}}
@@ -129,17 +142,7 @@
       card.append(e('h2','',section.heading));
       for (const block of section.blocks) {
         if (block.type==='photos') {
-          const group=e('div','story-photo-group');
-          for (const item of block.items) {
-            const figure=e('figure','story-photo-card');
-            const frame=e('div','story-photo-frame');
-            const img=addImage(frame,photo(item.entry.photo),item.label);
-            const t=item.entry.transform;
-            img.style.transform='translate('+t.x+'%, '+t.y+'%) scale('+t.scale+')';
-            figure.append(frame,e('figcaption','',item.label));
-            group.append(figure);
-          }
-          card.append(group);
+          card.append(storyPhotos(block.items));
         } else if (block.type==='grid') {
           const grid=e('div','album-grid');
           for (const item of block.items) {
