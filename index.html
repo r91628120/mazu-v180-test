@@ -1,14 +1,15 @@
 <!doctype html>
 <html lang="zh-Hant-TW">
   <head>
-    <meta name="mazu-build-version" content="1.8.0-testsite.3" />
-    <meta name="mazu-build-cache" content="mazu-v180-testsite-v3" />
+    <meta name="mazu-build-version" content="1.8.6-testsite.1" />
+    <meta name="mazu-build-cache" content="mazu-v186-testsite-v1" />
     <meta charset="utf-8" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#9b3c39" />
+    <style>button, [role="button"], a.journey-button { touch-action: manipulation; } .backup-actions .journey-button, .backup-actions .secondary { min-height: 44px; }</style>
     <meta
       name="description"
       content="國立佳冬高農學生專題「媽祖智慧打卡」，探索大甲媽祖遶境沿線及周邊35間宮廟，透過智慧定位、拍照打卡、電子紀念章、7・21・35分級巡禮成就與分享功能，記錄每一站的文化朝聖足跡。"
@@ -41,6 +42,7 @@
     <link rel="stylesheet" href="./experience.css" />
     <link rel="stylesheet" href="./pilgrimage-story.css" />
     <link rel="stylesheet" href="./annual-encounter.css" />
+    <link rel="stylesheet" href="./annual-album.css" />
     <link rel="icon" href="./icons/favicon.ico" sizes="any" />
     <link
       rel="icon"
@@ -59,10 +61,10 @@
       sizes="180x180"
       href="./icons/apple-touch-icon.png"
     />
-    <meta name="apple-mobile-web-app-title" content="媽祖打卡・測試版" />
+    <meta name="apple-mobile-web-app-title" content="媽祖打卡" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="robots" content="noindex,nofollow" />
-    <title>測試版・媽祖智慧打卡｜朝聖之路</title>
+<title>測試版・媽祖智慧打卡｜朝聖之路</title>
     <style>
       :root {
         font-family:
@@ -1331,6 +1333,7 @@
       name="google-site-verification"
       content="wLQnbGi0252et4Q2FGCubos4FZW1tLeOlk8eGrW8YYI"
     />
+  <link rel="stylesheet" href="./pilgrimage-light-map.css" />
   </head>
   <body>
     <header>
@@ -1392,6 +1395,7 @@
           <div class="story-board">
             <img class="story-template" src="./assets/pilgrimage-story/pilgrimage-story-template.webp" alt="啟程與遇見雙明信片" />
             <div class="story-photo departure" hidden><img data-story-photo="departure" alt="" hidden /></div>
+            <img class="story-template-encounter" src="./assets/pilgrimage-story/pilgrimage-story-template.webp" alt="" aria-hidden="true" />
             <div class="story-photo encounter" hidden><img data-story-photo="encounter" alt="" hidden /></div>
             <img class="story-template-tape" src="./assets/pilgrimage-story/pilgrimage-story-template.webp" alt="" aria-hidden="true" />
           </div>
@@ -1483,6 +1487,8 @@
         <div class="grid" id="recordCards"></div>
       </section>
       <section id="stamps" class="panel">
+        <div class="collection-tabs" role="tablist" aria-label="我的收藏"><button type="button" id="stampCollectionTab" role="tab" aria-selected="true" aria-controls="stampCards">我的紀念章</button><button type="button" id="pilgrimageMapTab" role="tab" aria-selected="false" aria-controls="pilgrimageMapPage">我的朝聖足跡</button></div>
+        <section id="pilgrimageMapPage" class="pilgrimage-map-page" role="tabpanel" aria-labelledby="pilgrimageMapTab" hidden></section>
         <div id="achievementAnchor" class="panel-head">
           <h2>我的紀念章</h2>
           <span class="muted" id="stampCount"></span>
@@ -1502,6 +1508,14 @@
             打卡照片、心得與巡禮紀錄只保存在此裝置。請主動建立備份；還原前會先顯示驗證與衝突預覽。
           </p>
           <div id="guideBackupHost"></div>
+        </section>
+        <section class="service-section" aria-labelledby="guideSurveyTitle">
+          <h3 id="guideSurveyTitle">朝聖問卷｜讓您的體驗成為創新的力量</h3>
+          <p>《媽祖智慧打卡》是由學生發想與參與設計的文化創意專題作品，結合傳統紙本朝聖護照、電子紀念章及智慧巡禮功能，讓科技與臺灣媽祖文化相互融合。</p>
+          <p>誠摯邀請您在體驗本系統後，分享您的使用感受與寶貴建議。</p>
+          <h4>如何參與？</h4><ol><li>開啟首頁的「體驗集章」。</li><li>完成一枚體驗紀念章，無須實際前往宮廟。</li><li>瀏覽並體驗其他有興趣的功能。</li><li>填寫「朝聖問卷」，分享您的真實感受。</li></ol>
+          <p>本問卷採匿名、自願填答方式，研究結果將作為學生專題研究與作品改進之參考。</p><p>感謝您陪伴學生一起探索臺灣朝聖文化，讓每一份體驗都成為創新的力量。</p>
+          <button type="button" class="pilgrimage-survey-link" id="guideSurveyOpen">前往填寫朝聖問卷</button>
         </section>
         <section class="service-section" aria-labelledby="mobileUseTitle">
           <h3 id="mobileUseTitle">📱 手機安裝與使用</h3>
@@ -1706,15 +1720,9 @@
         <p>你是否想過，也能像旅行一樣，探索沿途文化、收藏紀念章，記錄每一站的美好回憶？</p>
         <p>國立佳冬高農師生共同開發的《媽祖智慧打卡》，誠摯邀請您參與智慧巡禮體驗研究！</p>
         <p>❤️ 無論您是媽祖信眾、文化旅行愛好者，或是對智慧科技與地方文化有興趣的朋友，都歡迎參與！</p>
-        <h3>只需要三個簡單步驟：</h3>
-        <h3>📝 ① 填寫使用前問卷</h3><p>尚未使用 App 的朋友可先填寫。</p>
-        <a class="pilgrimage-survey-link" href="https://docs.google.com/forms/d/e/1FAIpQLScY0vXvS4Zj0bBFa2t8n8nru18t4JxNfGX9WfZKC6t6lojq1g/viewform?usp=header" target="_blank" rel="noopener noreferrer">填寫使用前問卷</a>
-        <h3>🏮 ② 免費體驗「媽祖智慧打卡」</h3>
-        <button type="button" class="pilgrimage-survey-link" id="pilgrimageSurveyExperience">開始免費體驗</button>
-        <h3>❤️ ③ 填寫使用體驗問卷</h3><p>體驗後，可依問卷填答資格直接填寫 App 內既有使用體驗問卷。</p>
-        <button type="button" class="pilgrimage-survey-link" id="pilgrimageSurveyFeedback">填寫使用體驗問卷</button>
-        <p>✅ 無須註冊<br>✅ 完全免費<br>✅ 問卷不要求提供姓名及聯絡資料</p>
-        <p>（填答資格請參閱問卷說明）</p>
+        <h3>邀請您分享體驗</h3>
+        <p>體驗集章後，歡迎分享您的使用感受。</p>
+        <button type="button" class="pilgrimage-survey-link" id="pilgrimageSurveyFeedback">前往填寫朝聖問卷</button>
         <p>您的每一份回饋，都是支持學生學習、科技創新與文化傳承的重要力量！</p>
         <p>讓我們一起探索台灣的文化之美，走出屬於自己的朝聖旅程。</p>
         <p>✨ 讓科技傳承文化，讓朝聖留下足跡。</p>
@@ -1733,6 +1741,7 @@
     </style>
     <script src="./annual-archive-policy.js" defer></script>
     <script src="./annual-backup-codec.js" defer></script>
+    <script src="./fixed-asset-codec.js" defer></script>
     <script src="./journey-store.js" defer></script>
     <script src="./annual-archive-store.js" defer></script>
     <script src="./annual-archive-lifecycle.js" defer></script>
@@ -1741,7 +1750,7 @@
     <script src="./audio-player.js" defer></script>
     <script src="./culture-guide.js" defer></script>
     <script src="./research-survey.js" defer></script>
-
+    
     <script src="./achievement-engine.js" defer></script>
     <script src="./achievement-share.js" defer></script>
     <script src="./pilgrimage.js" defer></script>
@@ -1754,5 +1763,9 @@
     <script src="./experience.js" defer></script>
     <script src="./pilgrimage-story.js" defer></script>
     <script src="./annual-encounter.js" defer></script>
+    <script src="./vendor/jspdf.umd.min.js" defer></script>
+    <script src="./annual-album-pdf.js" defer></script>
+    <script src="./annual-album.js" defer></script>
+    <script src="./pilgrimage-light-map.js" defer></script>
   </body>
 </html>

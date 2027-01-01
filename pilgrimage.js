@@ -27,7 +27,7 @@ document.getElementById('copyContactEmail')?.addEventListener('click', async () 
 });
 if (surveyButton && researchSurvey?.enabled) {
   surveyButton.dataset.info = 'survey';
-  surveyButton.querySelector('span:last-child').textContent = '使用體驗問卷';
+  surveyButton.querySelector('span:last-child').textContent = '朝聖問卷';
 } else if (surveyButton) {
   surveyButton.hidden = true;
   surveyButton.disabled = true;
@@ -343,7 +343,7 @@ const informationEntries = {
     body: `<h3>優先注意安全</h3><ul><li>請勿在行進、騎車、開車或穿越道路時操作手機。</li><li>請遵從交通管制、工作人員與宮廟現場指示。</li><li>定位可能有誤差，請勿因打卡而進入管制區、危險區或影響他人通行。</li></ul><h3>拍照提醒</h3><p>拍攝前請尊重現場規範與他人隱私，避免記錄他人臉部、車牌、住址或其他敏感資訊。</p>`
   },
   survey: {
-    title: '使用體驗問卷',
+    title: '朝聖問卷',
     body: `<p>感謝您體驗媽祖智慧打卡！誠摯邀請您分享使用感想，您的寶貴意見將成為學生專題研究與持續改善 App 的重要力量。</p><h3>外部表單提醒</h3><p>按下「前往填寫問卷」後，將開啟 Google 外部表單；問卷資料將依該表單的設定進行處理。</p><p>本系統不會自動傳送您的 GPS 座標、照片、打卡紀錄或其他本機資料至問卷。</p><button type="button" data-external-url="${researchSurvey?.formUrl || ''}">前往填寫問卷</button>`
   },
   about: {
@@ -385,6 +385,7 @@ $('pilgrimageSurveyExperience')?.addEventListener('click', () => {
   window.scrollTo({ top: 0, behavior: 'auto' });
 });
 $('pilgrimageSurveyFeedback')?.addEventListener('click', () => researchSurvey?.openForm?.());
+$('guideSurveyOpen')?.addEventListener('click', () => researchSurvey?.openForm?.());
 
 $('infoClose').onclick = () => $('infoModal').close();
 
@@ -773,7 +774,7 @@ $('checkinForm').onsubmit = async event => {
     selectPanel(touring ? 'assistant' : (verified ? 'stamps' : 'records'));
     if (isNewFormalCheckin) {
       const stampCeremony = window.mazuPassport?.showCeremony(selected);
-      const offerSurvey = () => researchSurvey?.offerAfterSuccessfulFormalCheckin();
+      const offerSurvey = () => {};
       const continueAfterStamp = () => {
         if (window.mazuAchievementUi?.afterCheckin) window.mazuAchievementUi.afterCheckin(offerSurvey);
         else offerSurvey();

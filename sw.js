@@ -1,11 +1,22 @@
-const CACHE = "mazu-v180-testsite-v3";
-const BUILD_VERSION = "1.8.0-testsite.3";
-const CORE_HASHES = {"./index.html":"58e8322bc6a12a7506d9b8a42ec551a475aa968c04168f33236095a6328bd931","./update-manager.js":"62501a8a51de58a77116b1449425b8d1e189c4882a60215fbc0af5f120f68517","./pilgrimage.js":"d38b3c355093037e8d012c62bbe935572c4aa113f1169ad9c4e49e525b4c0038","./journey.css":"a5cde03f87dcba7a1b94e9ed195fbc1c209f0beb3abc125b74596fce08865ed2","./pilgrimage-assistant.js":"a3b8ee6f29de1295bcb36ec8dc83e1c9c9f16ec0c5984d5f58c08a7c8fc23968","./journey-store.js":"45537cf1d8123404d14e58dc5228da4a5250b4a09ee709b4c115f08180aae98c","./journey-ui.js":"393f9bf7cf40ab5a6acdf978629126f3d76f52ac592848439729c592fe28eb9e","./pilgrimage-story.js":"341717f349daf8bf1a0832615065391140865f8078700272c9e6d36d74b239d0","./annual-archive-policy.js":"87d40b0685d6b25a15546b57b853818175954a7ddb470b593ce51b0b3e7472d3","./annual-archive-store.js":"a9cc4a8b2c41293ee71344c7c873adb56d7ef0536c0c2e0138d4cfdbbb1f85c1","./annual-archive-lifecycle.js":"44be2c71a3a1307b4be1742a9267749a775181d67bbb0f170d33b9f9b2361f84","./annual-backup-codec.js":"ad0f5fa0fcbee6b635d8210f14a7e57941aa39b7288c57f36092b2e7701c8bb5","./annual-encounter.js":"fb237f4f4f3c191106fb33383bfe960cd1e6db284f3fd3d1c3cc2c8e676d6ec4","./annual-encounter.css":"c95f88ed56f8aedc91da47561edb83f3a3fc6f6bc5b93af2c6eabb31c3426664","./passport.js":"e7113905c2cf245b7e0567f49a78f5dbf3eb547fa0de341d722f04eba6aa46f1","./pilgrimage-story.css":"f2298af6e3746817288c9768200bedb2f810da448ebd1e36999e6018b1da80e0"};
+const CACHE = "mazu-v186-testsite-v1";
+const BUILD_VERSION = "1.8.6-testsite.1";
+const CORE_HASHES = {"./fixed-asset-codec.js":"e87967898818bb688bdf3b2e51d7405ed04d5382d164f795e70e88e27dd5bc45","./index.html":"6708de2383101f04f84ea42a4eb5bb72be5a78741c03775bda8b63ab2942fc97","./update-manager.js":"8580961b543785ecaa4fc5b2794f2aa9f52619a53f3101e519b1b6c54ca18835","./pilgrimage.js":"cdda362ee5b2436145f31acf90c21d5c76af60dbc86e54b5fd2a7d7e19c7eda1","./journey.css":"a5cde03f87dcba7a1b94e9ed195fbc1c209f0beb3abc125b74596fce08865ed2","./pilgrimage-assistant.js":"93ab050eca9faf5e59bf810fdf577a8a4255d0afd340f260e0c3b658401ab060","./journey-store.js":"8b863cf85a543da49c86e17e7de36e64cff71bdb0236bfee953bece2031996c3","./journey-ui.js":"8cfd4ea17b4e9475921b7e28ed47484f9fb548aa8400e7c9cad2d4df0a04e93c","./pilgrimage-story.js":"437f95a6edafbc3db7b786ad3c94afc304bb19b936d04a60b89b851dbc4b911e","./annual-archive-policy.js":"9d9ec73f393af19b600dc522bd97268330cff8d1c89b3970e94567dedef11520","./annual-archive-store.js":"a17c53c4e40b86fc5829d6dadbbed4c8769b858fba81747b074c2efecc7a724f","./annual-archive-lifecycle.js":"a3ef23c64f5dc4a41f21fecd1f28637e730335b78c99c139da5590a0a8b8fdc6","./annual-backup-codec.js":"dff7492e4dc05df8050cc96f71cf81365cff597b1ebfc1293bb1d2f9db1ddc67","./annual-encounter.js":"7c72e1e93f1ae3f5482ea9eac0fff3e7e70eec38d661bcd25e6500583964dc5f","./annual-encounter.css":"c95f88ed56f8aedc91da47561edb83f3a3fc6f6bc5b93af2c6eabb31c3426664","./passport.js":"60b7a1fc6cc59ebb30da35c8f04147072ac1acc93041f962b345b1da6d39fef0","./pilgrimage-story.css":"b9c7ecfeaf31d20b2fdb2bb0df067af08638a31fceef9dbd15d82164f3d0d654","./audio-player.js":"bf4deb2ad7849076bd6652fcb4eb44bf735e0effefc41f219647824a96ef2bab","./smart-install.js":"0a5858041773dcaa98fa4a563d062da7215121bc2bed344a3604cb675b745025","./annual-album.js":"9a2acd2b1cd152e9717702236e8b44d99730a61bf75954e38a9d3286b04360e3","./annual-album.css":"c26bfbfdd1f3e91f7181fae26a1c8fd10c9d1a9ba609f70a3abe4db36c99d0c2","./annual-album-pdf.js":"6c75778542b52efecce4d1c4fdf47290876df2079e41147a9131dbe0f6942af4","./vendor/jspdf.umd.min.js":"0e2ca540064bc064b338700e82e1507772297a5ebf66bb85b83d7890abfa5131","./pilgrimage-light-map.html":"2f1fb3d642043f1881f5fd252adc3a5a5ec3ddb43371e7ad87eb5965339638bd","./pilgrimage-light-map.js":"03ad22b92e4db376ad808b8db989fa783fcd469c7df38bf7fd2d62b2bbef6d69","./pilgrimage-light-map.css":"c4cb3119f2b81529b32609c94c56bee501a5cc1a3cd292a9cf920e9f974119c1","./experience.js":"76dbbbea076dc6514bb0b3e60c57b2b7263fb87568850b6af0ec6e93f70524eb","./research-survey.js":"be3502d6cda0587675555d6f7aab9a9e040d5851b9750e8991a58a043683aa81"};
 const ASSETS = [
+  "./pilgrimage-light-map.html",
+  "./pilgrimage-light-map.js",
+  "./pilgrimage-light-map.css",
+  "./assets/pilgrimage-light-map.webp",
+  "./assets/pilgrimage-light-map-positions.json",
+  "./annual-album-pdf.js",
+  "./vendor/jspdf.umd.min.js",
+  "./assets/annual-pilgrimage-cover.webp",
+  "./annual-album.js",
+  "./annual-album.css",
   "./",
   "./index.html",
   "./annual-archive-policy.js",
   "./annual-backup-codec.js",
+  "./fixed-asset-codec.js",
   "./annual-archive-store.js",
   "./annual-archive-lifecycle.js",
   "./journey-store.js",
@@ -165,6 +176,10 @@ self.addEventListener("fetch", (event) => {
     return;
   if (new URL(event.request.url).pathname.endsWith("/version.json")) return;
   if (event.request.mode === "navigate") {
+    if (new URL(event.request.url).pathname.endsWith("/pilgrimage-light-map.html")) {
+      event.respondWith(caches.open(CACHE).then(cache => cache.match("./pilgrimage-light-map.html")).then(cached => cached || fetch(event.request)));
+      return;
+    }
     event.respondWith(
       caches.open(CACHE)
         .then((cache) => cache.match("./index.html"))
