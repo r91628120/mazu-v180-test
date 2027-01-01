@@ -45,7 +45,7 @@
     if (other) { other.addEventListener('close', offerAfterExperience, {once:true}); return; }
     if (claimInvitation()) showInvitation();
   }
-  document.addEventListener('DOMContentLoaded', () => { if (!document.querySelector('#experience.active')) window.setTimeout(offerAfterExperience, 500); });
+  // Invitation is offered only after the experience completion screen is closed.
 
   window.mazuResearchSurvey = Object.freeze({
     enabled: RESEARCH_SURVEY_ENABLED,

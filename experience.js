@@ -76,8 +76,8 @@
     const current = state();
     if (!current.awarded) {
       save({ awarded: true, awardedAt: new Date().toISOString() });
-      window.mazuResearchSurvey?.markFirstExperience();
     }
+    window.mazuResearchSurvey?.markFirstExperience();
     step = 4;
     render();
     renderCollection();
