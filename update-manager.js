@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const executingVersion = '1.9.1-testsite.3';
+  const executingVersion = '1.9.1-testsite.4';
   const localVersion = document.querySelector('meta[name="mazu-build-version"]')?.content || null;
   const localCache = document.querySelector('meta[name="mazu-build-cache"]')?.content || null;
   const state = { registration: null, version: null, controller: null, status: '正在確認版本資訊…', lastCheckAt: 0, promptedVersion: null, reloadRequested: false, checkInProgress: false, checkAgain: false, waitReady: false };
@@ -55,17 +55,46 @@
     }
     document.dispatchEvent(new CustomEvent('mazu-update-status', {detail:{...state}}));
   }
-  function status(value) { state.status = value; render(); }
+  const events = [];
+  function trace(event, result) {
+    if (events.length === 80) events.shift();
+    events.push({time:new Date().toISOString(),event,result});
+  }
+  function status(value) { state.status = value; trace('phase',value); render(); }
+  async function copyDiagnostics(button) {
+    const registration = state.registration;
+    const waiting = registration?.waiting;
+    const report = await queryWorker(waiting || navigator.serviceWorker.controller,'INSPECT_UPDATE');
+    const data = JSON.stringify({
+      executing:executingVersion, local:localVersion, latest:state.version?.version,
+      controller:state.controller, waiting:waiting?.state, worker:report,
+      phase:state.status, writes:activeWrites, busy:isBusy(),
+      editing:Boolean(window.mazuStoryBusy?.() || window.mazuJourneyUIBusy?.() || window.mazuAnnualAlbumBusy?.()),
+      protection:Boolean(window.mazuAnnualLifecycleBusy?.()), events
+    },null,2);
+    const field=button.parentElement.querySelector('textarea');
+    const status=button.parentElement.querySelector('[role=status]');
+    try {
+      await navigator.clipboard.writeText(data);
+      status.textContent='已複製更新診斷紀錄。';
+    } catch {
+      field.hidden=false;
+      field.value=data;
+      field.select();
+      status.textContent='請手動複製下方紀錄。';
+    }
+  }
   function isBusy() { return Boolean(activeWrites || window.mazuAnnualAlbumBusy?.() || window.mazuJourneyUIBusy?.() || window.mazuStoryBusy?.() || window.mazuAnnualLifecycleBusy?.() || window.mazuPilgrimage?.getState?.().touring || [...document.querySelectorAll('dialog[open]:not(#updateModal)')].some(dialog => dialog.id !== 'infoModal' || !dialog.querySelector('[data-about-apply]')) || [...document.querySelectorAll('input[type=file]')].some(input => input.files?.length)); }
   function aboutHtml() {
-    return `<h3>媽祖智慧打卡</h3><p>《媽祖智慧打卡》是學生專題，參考大甲媽祖遶境行程規劃平日文化巡禮，並非鎮瀾宮或其他宮廟推出的官方服務。</p><p>本系統以手機 PWA 方式提供宮廟探索、個人巡禮紀錄、拍照打卡與數位巡禮紀念章功能，可從瀏覽器安裝至手機主畫面使用。</p><h3>目前版本</h3><p>目前執行版本：<span id="updateLocal">${esc(localVersion ? `V${localVersion}` : '尚未確認')}</span><br>最新發布版本：<span id="updateRemote">${esc(state.version ? `V${state.version.version}` : '尚未確認')}</span><br>控制中的 Service Worker：<span id="updateController">${esc(state.controller ? `V${state.controller.version}（${state.controller.cache}）` : '尚未確認')}</span><br>更新日期：${esc(state.version?.updatedAt || '—')}</p><p>本系統持續開發中，宮廟專屬數位巡禮紀念章將陸續更新。部分宮廟定位資料仍待驗證，實際遶境路線請以主辦單位公告為準。</p><p id="updateStatus" role="status">${esc(state.status)}</p><div class="update-actions"><button type="button" data-check-update>檢查是否有新版本</button><button type="button" data-apply-update data-about-apply hidden>立即更新</button><button type="button" data-later-update hidden>稍後更新</button></div><h3>開發原則</h3><p>保留既有美術、導覽與宮廟站點，採用本機優先的資料保存方式；不需下載 App，也不提供 App Store 或 Google Play 上架版本。</p>`;
+    return `<h3>媽祖智慧打卡</h3><p>《媽祖智慧打卡》是學生專題，參考大甲媽祖遶境行程規劃平日文化巡禮，並非鎮瀾宮或其他宮廟推出的官方服務。</p><p>本系統以手機 PWA 方式提供宮廟探索、個人巡禮紀錄、拍照打卡與數位巡禮紀念章功能，可從瀏覽器安裝至手機主畫面使用。</p><h3>目前版本</h3><p>目前執行版本：<span id="updateLocal">${esc(localVersion ? `V${localVersion}` : '尚未確認')}</span><br>最新發布版本：<span id="updateRemote">${esc(state.version ? `V${state.version.version}` : '尚未確認')}</span><br>控制中的 Service Worker：<span id="updateController">${esc(state.controller ? `V${state.controller.version}（${state.controller.cache}）` : '尚未確認')}</span><br>更新日期：${esc(state.version?.updatedAt || '—')}</p><p>本系統持續開發中，宮廟專屬數位巡禮紀念章將陸續更新。部分宮廟定位資料仍待驗證，實際遶境路線請以主辦單位公告為準。</p><p id="updateStatus" role="status">${esc(state.status)}</p><div class="update-actions"><button type="button" data-check-update>檢查是否有新版本</button><button type="button" data-apply-update data-about-apply hidden>立即更新</button><button type="button" data-later-update hidden>稍後更新</button></div><details><summary>更新診斷（測試版）</summary><button type="button" data-copy-update>複製更新診斷紀錄</button><p role="status"></p><textarea aria-label="更新診斷紀錄" readonly hidden></textarea></details><h3>開發原則</h3><p>保留既有美術、導覽與宮廟站點，採用本機優先的資料保存方式；不需下載 App，也不提供 App Store 或 Google Play 上架版本。</p>`;
   }
   function queryWorker(worker, type) {
     return new Promise(resolve => {
       if (!worker) return resolve(null);
-      const channel = new MessageChannel(); const timer = setTimeout(() => { channel.port1.close(); resolve(null); }, 1800);
-      channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); resolve(event.data); };
-      try { worker.postMessage({type}, [channel.port2]); } catch { clearTimeout(timer); resolve(null); }
+      trace('send',type);
+      const channel = new MessageChannel(); const timer = setTimeout(() => { channel.port1.close(); trace("timeout",type); resolve(null); }, 1800);
+      channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); trace("receive",event.data?.reason || event.data?.version || event.data?.accepted); resolve(event.data); };
+      try { worker.postMessage({type}, [channel.port2]); } catch (error) { trace("error",error.name); clearTimeout(timer); resolve(null); }
     });
   }
   function showUpdatePrompt() {
@@ -120,14 +149,17 @@
   }
   function start() {
     if (!('serviceWorker' in navigator)) return status('無法確認最新版本，請檢查網路連線');
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (state.reloadRequested && !isBusy()) { state.reloadRequested=false; location.reload(); } else { state.reloadRequested=false; status('更新尚未完成，請儲存資料後重新開啟。'); } });
+    navigator.serviceWorker.addEventListener('message',event=>{
+      if(event.data?.type==='UPDATE_PING') event.ports[0]?.postMessage({busy:isBusy()});
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { trace('controllerchange'); if (state.reloadRequested && !isBusy()) { state.reloadRequested=false; location.reload(); } else { state.reloadRequested=false; status('更新尚未完成，請儲存資料後重新開啟。'); } });
     navigator.serviceWorker.register('./sw.js').then(registration => {observe(registration); checkForUpdate();}).catch(() => status('無法確認最新版本，請檢查網路連線'));
     document.addEventListener('visibilitychange', () => {if (!document.hidden) checkForUpdate();});
     window.addEventListener('online', () => checkForUpdate({manual:true}));
     window.addEventListener('pagehide', () => {state.reloadRequested=false;});
     document.getElementById('modal')?.addEventListener('close', showUpdatePrompt);
     document.addEventListener('click', event => { if(event.target.closest('[data-info=about]')) render(); });
-    document.addEventListener('click', event => {const button=event.target.closest('button'); if (!button) return; if (button.hasAttribute('data-check-update')) checkForUpdate({manual:true}); if (button.hasAttribute('data-apply-update')) applyUpdate(); if (button.hasAttribute('data-later-update')) {button.closest('dialog')?.close(); status('已選擇稍後更新');}});
+    document.addEventListener('click', event => {const button=event.target.closest('button'); if (!button) return; if (button.hasAttribute('data-copy-update')) copyDiagnostics(button); if (button.hasAttribute('data-check-update')) checkForUpdate({manual:true}); if (button.hasAttribute('data-apply-update')) applyUpdate(); if (button.hasAttribute('data-later-update')) {button.closest('dialog')?.close(); status('已選擇稍後更新');}});
   }
   window.mazuUpdate={aboutHtml,checkForUpdate,getState:()=>({...state})}; start();
 })();

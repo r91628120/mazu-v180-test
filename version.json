@@ -1,5 +1,5 @@
 {
-  "version": "1.9.1-testsite.3",
+  "version": "1.9.1-testsite.4",
   "updatedAt": "2027-01-02",
   "changes": [
     "加強全覽地圖的金色呼吸光暈。",
@@ -77,5 +77,5 @@
     "V1.7.12：區分執行版本、發布版本與服務工作者，改善安全更新。",
     "V1.7.13：修正更新版本判斷與重複提示。"
   ],
-  "cacheVersion": "mazu-v191-testsite-v3"
+  "cacheVersion": "mazu-v191-testsite-v4"
 }

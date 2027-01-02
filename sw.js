@@ -1,6 +1,6 @@
-const CACHE = "mazu-v191-testsite-v3";
-const BUILD_VERSION = "1.9.1-testsite.3";
-const CORE_HASHES = {"./fixed-asset-codec.js":"e87967898818bb688bdf3b2e51d7405ed04d5382d164f795e70e88e27dd5bc45","./index.html":"ff29b8e24e9b797c4ab0d12233056b174057f50e867fcea8f1d79d75ed8f7d3b","./update-manager.js":"0bb014149b97a3c768f4954db8e36661bd5d804bf1bafb62e5b604028e9a26c7","./pilgrimage.js":"60421d8b47e2afca233d7013aba0568204739322d70a72e10f9babca693bc8bd","./journey.css":"a5cde03f87dcba7a1b94e9ed195fbc1c209f0beb3abc125b74596fce08865ed2","./pilgrimage-assistant.js":"c55e81380b139e12252938f03858a08e222214472d438e55b1f47025c4881564","./journey-store.js":"8fec0ab31d1550c8358cf99916df832833c42915f507d395290b43f7462856bc","./journey-ui.js":"c0e6320d08230c2b5292e521b9c53bab4b88de5f892ecee20a41ba96c4814c3d","./pilgrimage-story.js":"d6d20fdf5dc78d1e8d09fb4ac752f8fbbe2758e04e8e6e28420504664c4e0e65","./annual-archive-policy.js":"9d9ec73f393af19b600dc522bd97268330cff8d1c89b3970e94567dedef11520","./annual-archive-store.js":"937d8f2e6d3395049c55de49d7843cf682553addab23d8789d1cc5eb67654759","./annual-archive-lifecycle.js":"a3ef23c64f5dc4a41f21fecd1f28637e730335b78c99c139da5590a0a8b8fdc6","./annual-backup-codec.js":"dff7492e4dc05df8050cc96f71cf81365cff597b1ebfc1293bb1d2f9db1ddc67","./annual-encounter.js":"6536b7cdf53898caae1e0959431dee8ca11cf3bcba8913c220896115d9010551","./annual-encounter.css":"b2abc83e10a5157e591b5863ce1e58772427ff23ac6121a1dfb142459823d3ff","./passport.js":"239265f4543f22802d25e13747e19bc491355ee4e08bf5aa509c6cea7e13b559","./pilgrimage-story.css":"b9c7ecfeaf31d20b2fdb2bb0df067af08638a31fceef9dbd15d82164f3d0d654","./audio-player.js":"bf4deb2ad7849076bd6652fcb4eb44bf735e0effefc41f219647824a96ef2bab","./smart-install.js":"0a5858041773dcaa98fa4a563d062da7215121bc2bed344a3604cb675b745025","./annual-album.js":"7226411a6fda490332a138a4d5b64c6b13cc44a37086c2e42a8bb8c5533b9e6e","./annual-album.css":"96fdb7737062d5a9c2de2b1248ee3e6cb707e788f49e4996b1fde71e05a4d846","./annual-album-pdf.js":"72660a27fc98e0f26f9031e008b1ab88f316c6090f1a9d69bfc121c434cc480a","./vendor/jspdf.umd.min.js":"0e2ca540064bc064b338700e82e1507772297a5ebf66bb85b83d7890abfa5131","./pilgrimage-light-map.html":"ca8c5d41c81c45b45ee1dfed818841251bd89aac68d30e7dce616b8b78beb240","./pilgrimage-light-map.js":"f26172ecbbb2b3e2681c09ed3ef8f502acbcc6aa4c266aa4f82587723490c552","./pilgrimage-light-map.css":"c4cb3119f2b81529b32609c94c56bee501a5cc1a3cd292a9cf920e9f974119c1","./experience.js":"a8c72e3912f1c312a4f8791e88ce5676bede67333aeb5a610b7c092bb1515988","./research-survey.js":"4a5fdfdb5d79f20c877f525b6fd65a6912abb680a430c1d51c34f6474dfd81f2","./achievement-ui.js":"4882b5e82b736b5b3518aa4d9079299bb5ec7a736f90e18298f6d70b7f920185","./photo-view.js":"95e7a7bdde201e9b2b40b27844b6cd136776fca731095fe5e84b81b63128f76f"};
+const CACHE = "mazu-v191-testsite-v4";
+const BUILD_VERSION = "1.9.1-testsite.4";
+const CORE_HASHES = {"./fixed-asset-codec.js":"e87967898818bb688bdf3b2e51d7405ed04d5382d164f795e70e88e27dd5bc45","./index.html":"2e8dd09310954430082b340534d6a0c00907b092ab9a1fd5e51f1093b648a8f9","./update-manager.js":"d56a4f238e9a2a42068c8d050d9fc0d87e168bc4d54c0614eefb7cf6dd470563","./pilgrimage.js":"60421d8b47e2afca233d7013aba0568204739322d70a72e10f9babca693bc8bd","./journey.css":"a5cde03f87dcba7a1b94e9ed195fbc1c209f0beb3abc125b74596fce08865ed2","./pilgrimage-assistant.js":"c55e81380b139e12252938f03858a08e222214472d438e55b1f47025c4881564","./journey-store.js":"8fec0ab31d1550c8358cf99916df832833c42915f507d395290b43f7462856bc","./journey-ui.js":"c0e6320d08230c2b5292e521b9c53bab4b88de5f892ecee20a41ba96c4814c3d","./pilgrimage-story.js":"d6d20fdf5dc78d1e8d09fb4ac752f8fbbe2758e04e8e6e28420504664c4e0e65","./annual-archive-policy.js":"9d9ec73f393af19b600dc522bd97268330cff8d1c89b3970e94567dedef11520","./annual-archive-store.js":"937d8f2e6d3395049c55de49d7843cf682553addab23d8789d1cc5eb67654759","./annual-archive-lifecycle.js":"a3ef23c64f5dc4a41f21fecd1f28637e730335b78c99c139da5590a0a8b8fdc6","./annual-backup-codec.js":"dff7492e4dc05df8050cc96f71cf81365cff597b1ebfc1293bb1d2f9db1ddc67","./annual-encounter.js":"6536b7cdf53898caae1e0959431dee8ca11cf3bcba8913c220896115d9010551","./annual-encounter.css":"b2abc83e10a5157e591b5863ce1e58772427ff23ac6121a1dfb142459823d3ff","./passport.js":"239265f4543f22802d25e13747e19bc491355ee4e08bf5aa509c6cea7e13b559","./pilgrimage-story.css":"b9c7ecfeaf31d20b2fdb2bb0df067af08638a31fceef9dbd15d82164f3d0d654","./audio-player.js":"bf4deb2ad7849076bd6652fcb4eb44bf735e0effefc41f219647824a96ef2bab","./smart-install.js":"0a5858041773dcaa98fa4a563d062da7215121bc2bed344a3604cb675b745025","./annual-album.js":"7226411a6fda490332a138a4d5b64c6b13cc44a37086c2e42a8bb8c5533b9e6e","./annual-album.css":"96fdb7737062d5a9c2de2b1248ee3e6cb707e788f49e4996b1fde71e05a4d846","./annual-album-pdf.js":"72660a27fc98e0f26f9031e008b1ab88f316c6090f1a9d69bfc121c434cc480a","./vendor/jspdf.umd.min.js":"0e2ca540064bc064b338700e82e1507772297a5ebf66bb85b83d7890abfa5131","./pilgrimage-light-map.html":"ca8c5d41c81c45b45ee1dfed818841251bd89aac68d30e7dce616b8b78beb240","./pilgrimage-light-map.js":"f26172ecbbb2b3e2681c09ed3ef8f502acbcc6aa4c266aa4f82587723490c552","./pilgrimage-light-map.css":"c4cb3119f2b81529b32609c94c56bee501a5cc1a3cd292a9cf920e9f974119c1","./experience.js":"a8c72e3912f1c312a4f8791e88ce5676bede67333aeb5a610b7c092bb1515988","./research-survey.js":"4a5fdfdb5d79f20c877f525b6fd65a6912abb680a430c1d51c34f6474dfd81f2","./achievement-ui.js":"4882b5e82b736b5b3518aa4d9079299bb5ec7a736f90e18298f6d70b7f920185","./photo-view.js":"95e7a7bdde201e9b2b40b27844b6cd136776fca731095fe5e84b81b63128f76f"};
 const ASSETS = [
   "./assets/annual-pilgrimage-story-page-background.webp",
   "./assets/annual-pilgrimage-story-cover.webp",
@@ -160,7 +160,42 @@ self.addEventListener("install", (event) => {
   })());
 });
 
+const scope = new URL(self.registration.scope);
+const mapPath = new URL('pilgrimage-light-map.html',scope).pathname;
+async function inspectClients(source, probe = false) {
+  const all = await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  const clients = all.filter(client => {
+    const url = new URL(client.url);
+    return url.origin === scope.origin && url.pathname.startsWith(scope.pathname);
+  });
+  const rows = clients.map(client => ({
+    current:client.id === source?.id, visibility:client.visibilityState,
+    frame:client.frameType, map:client.frameType === 'nested' && new URL(client.url).pathname === mapPath
+  }));
+  if (probe) await Promise.all(clients.map(async (client,index) => {
+    if (rows[index].current) { rows[index].response='requester'; return; }
+    if (rows[index].map) { rows[index].response='embedded-map'; return; }
+    const channel=new MessageChannel();
+    rows[index].response=await new Promise(resolve=>{
+      const timeout=setTimeout(()=>resolve('timeout'),600);
+      channel.port1.onmessage=()=>{clearTimeout(timeout);resolve('ack');};
+      try { client.postMessage({type:'UPDATE_PING'},[channel.port2]); }
+      catch { clearTimeout(timeout);resolve('unavailable'); }
+    });
+    channel.port1.close();
+  }));
+  const current = rows.find(row => row.current);
+  const reason = !current || current.frame === 'nested' ? 'unknown-requester'
+    : rows.some(row => !row.current && !row.map) ? 'multiple-windows' : null;
+  return {rows, outsideScope:all.length-clients.length, reason};
+}
 self.addEventListener("message", (event) => {
+  if (event.data?.type === 'INSPECT_UPDATE') {
+    event.waitUntil((async()=>{
+      const report = await inspectClients(event.source,true);
+      event.ports[0]?.postMessage({version:BUILD_VERSION,cache:CACHE,...report});
+    })());
+  }
   if (event.data?.type === "GET_VERSION") {
     event.waitUntil((async () => {
       const cache = await caches.open(CACHE);
@@ -170,10 +205,10 @@ self.addEventListener("message", (event) => {
   }
   if (event.data?.type === "SKIP_WAITING") {
     event.waitUntil((async () => {
-      const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      // Never activate over another open page: it may contain unsaved work.
-      if (clients.length > 1) {
-        event.ports[0]?.postMessage({ accepted: false, reason: "multiple-windows" });
+      const complete = await hasCompleteCore(await caches.open(CACHE));
+      const report = await inspectClients(event.source);
+      if (!complete || report.reason) {
+        event.ports[0]?.postMessage({accepted:false,reason:complete ? report.reason : 'incomplete-core'});
         return;
       }
       event.ports[0]?.postMessage({ accepted: true });
