@@ -259,6 +259,8 @@
   const stampFields = (row, keys) => isObject(row) && Object.keys(row).every(k=>keys.includes(k));
   const stampStateKey = 'encounter:current';
   const stampPrefix = 'encounter:history:';
+  const freeStampPrefix = 'encounter:free:';
+  const isCollectionKey = key => key.startsWith(stampPrefix) || key.startsWith(freeStampPrefix);
   const stampRemoved = 'encounter:removed:';
   const stampMigration = 'encounter:migrated';
   const isStampRow = row => row?.key?.startsWith?.('encounter:');
@@ -286,13 +288,22 @@
     const invalid = () => { throw Error('相遇紀念章資料不一致，已停止操作。'); };
     if (!isObject(row) || !text(row.key, 300)) invalid();
     if (row.key === stampMigration || row.key.startsWith(stampRemoved)) {
-      if (Object.keys(row).length !== 1 || (row.key !== stampMigration && !row.key.startsWith(stampRemoved+stampPrefix))) invalid();
+      if (Object.keys(row).length !== 1 || (row.key !== stampMigration && !isCollectionKey(row.key.slice(stampRemoved.length)))) invalid();
       return row;
     }
     if (row.key === stampStateKey) {
       if (!stampFields(row,['key','journeyId','enabled','transform','revision','frame']) ||
           !text(row.journeyId,120) || !row.journeyId || !text(row.revision,100) || !row.revision ||
           typeof row.enabled !== 'boolean' || row.frame !== 'cute-v1' || !validAssistantTransform(row.transform)) invalid();
+      return row;
+    }
+    if (row.key.startsWith(freeStampPrefix)) {
+      const id=row.key.split('|')[2];
+      if (!stampFields(row,['key','year','collectedAt','photo','transform','frame']) ||
+          !validStoryYear(row.year) || !text(row.collectedAt,80) || !Number.isFinite(Date.parse(row.collectedAt)) ||
+          window.mazuAnnualArchivePolicy.taiwanYear(row.collectedAt)!==row.year ||
+          !/^[a-f0-9-]{36}$/.test(id) || row.key!==freeStampPrefix+[row.year,row.collectedAt,id].join('|') ||
+          !isImageBlob(row.photo) || !validAssistantTransform(row.transform) || row.frame!=='cute-v1') invalid();
       return row;
     }
     if (!stampFields(row,['key','year','archivedAt','journeyId','photo','transform','frame','artwork']) ||
@@ -393,6 +404,40 @@
     notifyStamp();
   }
 
+  async function collectStamp(expected) {
+    if (!expected?.enabled) throw Error('請先備妥相遇照片。');
+    await verifyRecoveryImage(expected.photo);
+    const collectedAt=new Date().toISOString();
+    const year=window.mazuAnnualArchivePolicy.taiwanYear(collectedAt);
+    const key=freeStampPrefix+[year,collectedAt,newRevision()].join('|');
+    await tx(['journeys','journeyMeta'],'readwrite',t=>{
+      const meta=t.objectStore('journeyMeta');
+      const journey=t.objectStore('journeys').get(expected.journeyId);
+      const home=meta.get(HOME_STORY_KEY);
+      const state=meta.get(stampStateKey);
+      state.onsuccess=()=>{
+        try {
+          if (journey.result?.status!=='active' || !state.result?.enabled) throw Error('相遇章已變更，請重新預覽。');
+          checkStampRevision(expected,journey.result,home.result,state.result);
+          meta.add(validateStamp({key,year,collectedAt,photo:home.result.encounter.photo,
+            transform:{...state.result.transform},frame:state.result.frame}));
+        } catch(error) { transactionErrors.set(t,error); t.abort(); }
+      };
+    });
+    notifyStamp();
+    return key;
+  }
+
+  async function freeStamps() {
+    await open();
+    const keys=await tx(['journeyMeta'],'readonly',t=>request(t.objectStore('journeyMeta').getAllKeys(
+      IDBKeyRange.bound(freeStampPrefix,freeStampPrefix+'\uffff'))));
+    return keys.reverse().map(key=>{
+      const [year,collectedAt]=key.slice(freeStampPrefix.length).split('|');
+      return {key,year:Number(year),collectedAt};
+    });
+  }
+
   async function stampHistory() {
     await ensureStampMigration();
     const keys = await tx(['journeyMeta'],'readonly', t => request(t.objectStore('journeyMeta').getAllKeys(
@@ -404,13 +449,13 @@
   }
 
   async function readStamp(key) {
-    if (!key.startsWith(stampPrefix)) throw Error('紀念章識別錯誤。');
+    if (typeof key!=='string' || !isCollectionKey(key)) throw Error('紀念章識別錯誤。');
     const row = await tx(['journeyMeta'],'readonly', t => get(t.objectStore('journeyMeta'),key));
     return validateStamp(row);
   }
 
   async function deleteStamp(key) {
-    if (!key.startsWith(stampPrefix)) throw Error('紀念章識別錯誤。');
+    if (typeof key!=='string' || !isCollectionKey(key)) throw Error('紀念章識別錯誤。');
     await tx(['journeyMeta'],'readwrite', t => {
       const store = t.objectStore('journeyMeta');
       const row = store.get(key);
@@ -1698,7 +1743,7 @@
 
   window.mazuJourneys = {
     storyYears, getStoryBook, prepareStoryBook, saveStoryBook, deleteStoryBook,
-    currentStamp, saveStamp, stampHistory, readStamp, deleteStamp, ensureStampMigration,
+    currentStamp, saveStamp, collectStamp, freeStamps, stampHistory, readStamp, deleteStamp, ensureStampMigration,
     open, initialize, list, active, visits, saveVisit, removeVisit, archiveAndCreate, deleteArchivedJourney,
     backup, inspectBackup, importBackup, inspectPhotoProtection, getCertificate, saveCertificate, buildJourney, getPersonalSettings, setPersonalSetting, getHomeStory, saveHomeStorySide, deleteHomeStorySide,
     taiwanYear, getPilgrimageStory, ensurePilgrimageStory, listPilgrimageStories, savePilgrimageStorySide, deletePilgrimageStorySide

@@ -321,7 +321,7 @@
     const snapshot = rows.find(row => row.key === PREFIX + year) || null;
     if (!story && !snapshot) throw new Error('找不到指定年度紀念冊。');
     if (rows.some(row => row.key === `annual-deleted:${year}`)) throw new Error('年度刪除標記已存在。');
-    if (rows.some(row => !row.key?.startsWith('encounter:history:') && !row.key?.startsWith('story-deleted:') && (row?.year === year || typeof row?.key === 'string' && row.key.endsWith(`:${year}`)) && ![STORY_PREFIX + year, PREFIX + year, `annual-recreated:${year}`, `annual-artwork:${year}`].includes(row.key))) throw new Error('年度資料包含未識別的獨立紀錄，已停止刪除。');
+    if (rows.some(row => !row.key?.startsWith('encounter:history:') && !row.key?.startsWith('encounter:free:') && !row.key?.startsWith('story-deleted:') && (row?.year === year || typeof row?.key === 'string' && row.key.endsWith(`:${year}`)) && ![STORY_PREFIX + year, PREFIX + year, `annual-recreated:${year}`, `annual-artwork:${year}`].includes(row.key))) throw new Error('年度資料包含未識別的獨立紀錄，已停止刪除。');
     const artworkRef=rows.find(row=>row.key===`annual-artwork:${year}`);
     if (artworkRef && (!snapshot || artworkRef.kind!=='annual-artwork' || artworkRef.schemaVersion!==1 || artworkRef.year!==year || !/^sha256:[a-f0-9]{64}$/.test(artworkRef.version) || unknown(artworkRef,['key','kind','schemaVersion','year','version']))) throw new Error('年度素材引用無法安全辨識。');
     if (!story || story.kind !== 'pilgrimage-story' || story.year !== year || story.schemaVersion !== 1 || (story.status != null && story.status !== 'draft') ||

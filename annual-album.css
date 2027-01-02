@@ -20,18 +20,19 @@
   position:relative;
   isolation:isolate;
   border:0;
-  padding:clamp(34px,11%,70px) 8%;
+  padding:16% 8% 23%;
 }
 .story-watercolor::before,.story-watercolor::after {
   content:"";
   position:absolute;
   inset-inline:0;
-  height:clamp(30px,9vw,58px);
+  height:0;
   z-index:-1;
   background:url('./assets/annual-pilgrimage-story-page-background.webp') center top / 100% auto no-repeat;
 }
-.story-watercolor::before { top:0; }
-.story-watercolor::after { bottom:0; background-position:center bottom; }
+/* Artwork occupies the top 138px and bottom 203px of the 1055px-wide image. */
+.story-watercolor::before { top:0; padding-top:15%; }
+.story-watercolor::after { bottom:0; padding-top:22%; background-position:center bottom; }
 .story-watercolor h2 { margin-top:0; font-size:clamp(1.05rem,4.8vw,1.5rem); }
 .story-photo-group { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr)); gap:10px; }
 .story-photo-card { margin:auto; width:fit-content; max-width:min(100%,380px); padding:5px; box-sizing:border-box; background:#fffefa; border:1px solid #e4cda7; border-radius:9px; text-align:center; }

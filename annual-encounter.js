@@ -75,11 +75,14 @@
     const dialog = document.createElement('dialog');
     dialog.className = 'encounter-dialog';
     dialog.innerHTML = '<h2>歷史相遇紀念章</h2><p></p><div class="encounter-controls"><button data-share>分享圖片</button><button data-download>儲存圖片</button><button data-delete>刪除紀念章</button><button data-close>關閉</button></div><p role="status"></p>';
-    dialog.querySelector('p').textContent = date(item.archivedAt)+' 封存'+(item.journeyId ? '' : '・旅程待確認');
+    const free=Boolean(item.collectedAt);
+    const time=item.collectedAt || item.archivedAt;
+    dialog.querySelector('h2').textContent=free?'我的自由收藏':'歷史巡禮相遇章';
+    dialog.querySelector('p').textContent = date(time)+(free?' 收藏':' 封存'+(item.journeyId ? '' : '・旅程待確認'));
     const canvas = canvasFor();
     await drawRecord(canvas,item);
     dialog.querySelector('p').after(canvas);
-    const file = new File([await toBlob(canvas)],'相遇紀念章-'+item.archivedAt.slice(0,10)+'.png',{type:'image/png'});
+    const file = new File([await toBlob(canvas)],'相遇紀念章-'+time.slice(0,10)+'.png',{type:'image/png'});
     const status = dialog.querySelector('[role=status]');
     dialog.addEventListener('close',()=>dialog.remove(),{once:true});
     dialog.addEventListener('click',async event=>{
@@ -123,7 +126,7 @@
       button.dataset.key = item.key;
       const thumb = document.createElement('canvas');
       thumb.width = thumb.height = 160;
-      button.append(thumb,date(item.archivedAt));
+      button.append(thumb,date(item.collectedAt || item.archivedAt));
       button.addEventListener('click',async ()=>{
         button.disabled = true;
         try { await viewHistory(item.key); }
@@ -147,16 +150,21 @@
     currentFile = null;
     try {
       const data = await journeys.currentStamp();
-      const history = await journeys.stampHistory();
+      const [history,free] = await Promise.all([journeys.stampHistory(),journeys.freeStamps()]);
       if (token !== renderId) return;
       current = data;
       status.textContent = '';
       section.querySelector('[data-retry]').hidden = true;
-      const years = new Set(history.map(row=>row.year).filter(Boolean));
-      window.mazuCollection(gallery,history,{
-        title:'歷年相遇紀念章收藏館',summary:history.length+' 枚・'+years.size+' 年度',
-        unit:'枚',empty:'尚未收藏相遇紀念章。',render:thumbnails
-      });
+      for (const [selector,items,title] of [
+        ['[data-free-stamps]',free,'我的自由收藏'],
+        ['[data-journey-stamps]',history,'歷史巡禮相遇章']
+      ]) {
+        const years = new Set(items.map(row=>row.year).filter(Boolean));
+        window.mazuCollection(gallery.querySelector(selector),items,{
+          title,summary:items.length+' 枚・'+years.size+' 年度',
+          unit:'枚',empty:'尚無紀念章。',render:thumbnails
+        });
+      }
       host.replaceChildren();
       const ready = data.enabled && Boolean(data.photo);
       const preview = ready && previewRevision === data.revision;
@@ -273,7 +281,7 @@
     section = document.createElement('section');
     section.className = 'annual-encounter';
     section.id = 'annualEncounter';
-    section.innerHTML = '<h3>第36枚・相遇紀念章</h3><div data-encounter-image></div><p data-encounter-state></p><div class="encounter-controls"><button data-use-home>使用首頁遇見照片</button><button data-new-photo>選擇新的遇見照片</button><input type="file" accept="image/*" hidden aria-label="選擇遇見照片"><button data-preview-stamp hidden aria-expanded="false">預覽彩色紀念章</button><button data-encounter-edit data-active hidden>調整圓形照片構圖</button><button data-encounter-share data-active hidden>分享圖片</button><button data-encounter-save data-active hidden>儲存圖片</button><button data-retry hidden>重新載入</button></div><p role="status" data-encounter-status></p><div data-stamp-history></div>';
+    section.innerHTML = '<h3>第36枚・相遇紀念章</h3><div data-encounter-image></div><p data-encounter-state></p><div class="encounter-controls"><button data-use-home>使用首頁遇見照片</button><button data-new-photo>選擇新的遇見照片</button><input type="file" accept="image/*" hidden aria-label="選擇遇見照片"><button data-preview-stamp hidden aria-expanded="false">預覽彩色紀念章</button><button data-encounter-edit data-active hidden>調整圓形照片構圖</button><button data-collect-stamp data-active hidden>收藏此紀念章</button><button data-encounter-share data-active hidden>分享圖片</button><button data-encounter-save data-active hidden>儲存至手機</button><button data-retry hidden>重新載入</button></div><p role="status" data-encounter-status></p><div data-stamp-history><h3>歷年相遇紀念章收藏館</h3><div data-free-stamps></div><div data-journey-stamps></div></div>';
     host.after(section);
     gallery = section.querySelector('[data-stamp-history]');
     const input = section.querySelector('input');
@@ -305,10 +313,19 @@
         else if (button.hasAttribute('data-new-photo')) { selected=current; input.click(); }
         else if (button.hasAttribute('data-use-home')) await journeys.saveStamp(current,current.transform);
         else if (button.hasAttribute('data-encounter-edit')) await openEditor(current);
+        else if (button.hasAttribute('data-collect-stamp') && currentFile) {
+          button.disabled=true;
+          await journeys.collectStamp(current);
+          await refresh();
+          status.textContent='已加入我的自由收藏。';
+        }
         else if (currentFile) status.textContent = await output(button.hasAttribute('data-encounter-share')?'share':'save',currentFile);
       } catch(error) {
         if (error.name !== 'AbortError') status.textContent = error.message;
-      } finally { busy = false; }
+      } finally {
+        if (button.hasAttribute('data-collect-stamp') && currentFile) button.disabled=false;
+        busy = false;
+      }
     });
     refresh();
   },{once:true});
