@@ -27,13 +27,15 @@
   }
   const photoEntry = home => ({...home?.departure, revision:home?.revision ?? null});
 
-  function showPersonalPhoto(home, {force = false} = {}) {
+  function showPersonalPhoto(home, {force = false, previousRevision, operation} = {}) {
     const entry = photoEntry(home);
-    if (!force && personalView && renderedRevision === entry.revision) return;
+    if (!force && personalView?.ready && renderedRevision === entry.revision) return;
     const frame = document.querySelector('#assistantRoot .assistant-photo-frame');
     if (!frame) return;
     const notice = document.querySelector('#assistantRoot [data-assistant-photo-error]');
     personalView ||= window.mazuPhotoView.create(frame.querySelector('img'), {
+      area:'assistant',
+      measure:photo=>Object.fromEntries(['x','y','scale'].map(key=>[key,parseFloat(photo.style.getPropertyValue('--assistant-'+key))])),
       read: async () => photoEntry(await window.mazuJourneys.getHomeStory()),
       paint: (image, photo) => {
         personalTransform = photo?.assistantTransform || {x:0,y:0,scale:1};
@@ -47,7 +49,8 @@
       },
       failed: () => { renderedRevision = undefined; notice.hidden = false; }
     });
-    return personalView.show(entry);
+    if (previousRevision && renderedRevision === previousRevision && personalView.reframe(entry,operation)) return;
+    return personalView.show(entry,{operation});
   }
 
   async function refreshPersonalPhoto(force = false) {
@@ -70,6 +73,7 @@
     const saveButton = dialog.querySelector('[data-photo-save]');
     const retryButton = dialog.querySelector('[data-photo-retry]');
     const view = window.mazuPhotoView.create(frame.querySelector('img'), {
+      area:'assistant-editor',
       read: async () => {
         const home = await window.mazuJourneys.getHomeStory();
         if (!dialog.open || home?.revision !== data.revision || !home?.departure?.photo) {
@@ -101,12 +105,16 @@
       if (button === saveButton) {
         busy = savingAssistantPhoto = true;
         saveButton.disabled = true;
+        const operation=window.mazuPhotoView.begin('assistant',transform);
         try {
-          const saved = await window.mazuJourneys.saveHomeStorySide('departure', {assistantTransform:{...transform}}, data.revision);
+          const saved = await window.mazuJourneys.saveHomeStorySide('departure', {assistantTransform:{...transform}}, data.revision,{area:'assistant',operation});
+          window.mazuPhotoView.record('assistant','save-verified',{operation,expected:saved.departure.assistantTransform});
           photoReadVersion++;
-          await showPersonalPhoto(saved);
+          await showPersonalPhoto(saved,{previousRevision:data.revision,operation});
           dialog.close();
+          applyCrop(personalView?.image,personalTransform);
         } catch (error) {
+          window.mazuPhotoView.record('assistant','save-rejected',{operation,error});
           status.textContent = error.message || '儲存失敗，原資料保留。';
           window.dispatchEvent(new Event('mazu-photo-protection-changed'));
           busy = false;
@@ -206,16 +214,39 @@
     const gpsDescription = lastError ? `定位失敗：${escape(lastError)}` : !s.lastPosition ? '等待有效定位' : !valid(s.lastPosition, s.rules) ? (age !== null && age > s.rules.maxLocationAgeMs / 1000 ? '定位資料已過期' : '定位資料無效或精度不足') : '定位有效';
     const wake = window.mazuWakeLock?.status();
     const wakeControl = s.touring ? `<p class="assistant-wake"><strong>巡禮螢幕常亮</strong><br><small>保持畫面開啟，可能增加耗電。停止巡禮後自動解除。</small><br><button type="button" class="secondary-action" data-assistant-wake aria-pressed="${wake?.userEnabled ? 'true' : 'false'}">${wake?.userEnabled ? '關閉巡禮螢幕常亮' : '開啟巡禮螢幕常亮'}</button><br><small>${escape(wake?.message || '正在準備螢幕常亮功能。')}</small></p>` : '';
-    const photoFrame = root.querySelector('.assistant-photo-frame');
-    const photoNotice = root.querySelector('[data-assistant-photo-error]');
     const markup = `<article class="card assistant-card assistant-intro"><h3><img src="./images/flag.jpg" alt="" width="28" height="28"> 智慧朝聖之路</h3><p id="assistantClock" class="assistant-clock">${escape(taiwanClock())}</p><p>${s.touring ? '巡禮進行中' : '尚未開始巡禮'}｜<span id="assistantElapsed">本次巡禮時間：${duration(s.elapsedMs)}</span></p><button type="button" class="assistant-primary" data-assistant-start ${s.touring ? 'disabled' : ''}>開始巡禮</button><button type="button" class="assistant-stop" data-assistant-stop ${s.touring ? '' : 'disabled'}>結束巡禮</button><p id="assistantReadySummary">尚未開始巡禮，等待啟動</p>${lastError ? `<p class="assistant-error">${escape(lastError)}</p>` : ''}</article><article class="card assistant-card destination-dashboard"><h3>我的巡禮目的地</h3><div class="destination-name"><span aria-hidden="true">⛩️</span><strong class="assistant-target">${target ? escape(target.name) : '等待有效定位'}</strong></div><div class="distance-panel"><span>距離目的地</span><strong class="assistant-distance ${distanceParts ? '' : 'distance-waiting'}">${distanceParts ? `<span class="distance-value">${escape(distanceParts[1])}</span><span class="distance-unit">${distanceParts[2]}</span>` : escape(formattedDistance)}</strong><small>直線距離</small></div><div class="journey-trend-card trend-${currentTrend}"><div class="assistant-photo-frame"><img src="./images/pilgrimage-journey.webp" alt="旅人背著綠色背包走訪宮廟"><button type="button" data-assistant-photo-adjust hidden>調整照片</button></div><div class="journey-trend-content"><h4>智慧移動趨勢</h4><div class="assistant-trend">${trendPresentation(currentTrend)}</div><p>${trendDescriptions[currentTrend]}</p><p class="muted">趨勢圖示代表距離變化，非道路方向。</p></div></div><p data-assistant-photo-error role="status" hidden>照片暫時無法讀取，原資料仍保留。 <button type="button" data-assistant-photo-retry>重新載入照片</button></p><p class="destination-gps"><strong>${gpsDescription}</strong><br>GPS：${Number.isFinite(accuracy) ? `水平精度 ${Math.round(accuracy)}m` : '尚未取得'}｜${age === null ? '尚未更新' : `${age} 秒前更新`}</p><label>目的地模式 <select id="assistantDestination"><option value="auto">自動選擇最近宮廟</option><option value="locked">手動指定目的地</option></select></label><label>指定宮廟 <select id="assistantTemple">${options}</select></label><button type="button" class="secondary-action" data-assistant-select>指定目的地</button><div class="actions"><a ${target && Number.isFinite(distance) ? `href="${map}" target="_blank" rel="noopener noreferrer"` : 'aria-disabled="true"'}>🚶 步行導航</a><button type="button" data-checkin="${escape(target?.id || '')}" ${target && Number.isFinite(distance) && distance <= s.rules.checkinRadius && s.journey?.status === 'active' ? '' : 'disabled'}>📷 拍照打卡</button></div><p class="muted">${!target || !Number.isFinite(distance) ? '等待有效定位，無法打卡。' : s.journey?.status !== 'active' ? '目前旅程為唯讀，無法打卡。' : distance > s.rules.checkinRadius ? '距離須在 50 公尺內才能打卡。' : '可進入拍照打卡，儲存時將再次驗證定位。'}</p></article><article class="card assistant-card"><h3>最近三間宮廟</h3><ol>${nearby}</ol></article><article class="card assistant-card"><h3>智慧巡禮就緒狀態</h3><div id="formalReadiness"></div>${wakeControl}</article><article class="card assistant-card"><h3>今日巡禮成果</h3><div class="assistant-results"><div><b>${todayCount}</b>今日有效打卡站</div><div><b>${newStamps}</b>今日新增印章</div><div><b id="assistantElapsedResult">${duration(s.elapsedMs)}</b>本次巡禮時間</div><div><b>${officialProgress}／${s.temples.length}</b>累積正式進度</div></div><p>今日打卡時間：${escape(todayTimes)}</p></article>`;
-    // Preserve the live image and its pending decode across GPS redraws.
     const template = document.createElement('template');
     template.innerHTML = markup;
-    if (photoFrame) template.content.querySelector('.assistant-photo-frame').replaceWith(photoFrame);
-    if (photoNotice) template.content.querySelector('[data-assistant-photo-error]').replaceWith(photoNotice);
-    root.replaceChildren(template.content);
-    if (personalView) applyCrop(personalView.image, personalTransform, photoFrame?.classList.contains('has-personal'));
+    const dashboard = root.querySelector('.destination-dashboard');
+    if (!dashboard) {
+      root.replaceChildren(template.content);
+      const frame = root.querySelector('.assistant-photo-frame');
+      if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => {
+          if (personalView) applyCrop(personalView.image,personalTransform,frame.classList.contains('has-personal'));
+        }).observe(frame);
+      }
+    } else {
+      // Update siblings in place so GPS redraws never detach the live photo,
+      // including while WebKit is resuming or paints a newly saved crop.
+      const nextDashboard = template.content.querySelector('.destination-dashboard');
+      const trend = dashboard.querySelector('.journey-trend-card');
+      const nextTrend = nextDashboard.querySelector('.journey-trend-card');
+      const notice = dashboard.querySelector('[data-assistant-photo-error]');
+      const nextNotice = nextDashboard.querySelector('[data-assistant-photo-error]');
+      trend.className = nextTrend.className;
+      trend.querySelector('.journey-trend-content').replaceWith(nextTrend.querySelector('.journey-trend-content'));
+      while (dashboard.firstChild !== trend) dashboard.firstChild.remove();
+      while (nextDashboard.firstChild !== nextTrend) trend.before(nextDashboard.firstChild);
+      while (dashboard.lastChild !== notice) dashboard.lastChild.remove();
+      while (nextNotice.nextSibling) dashboard.append(nextNotice.nextSibling);
+      while (root.firstChild !== dashboard) root.firstChild.remove();
+      while (root.lastChild !== dashboard) root.lastChild.remove();
+      while (template.content.firstChild !== nextDashboard) dashboard.before(template.content.firstChild);
+      nextDashboard.remove();
+      root.append(template.content);
+    }
+    if (personalView) applyCrop(personalView.image,personalTransform,personalView.image.parentElement.classList.contains('has-personal'));
     const readinessHost = document.getElementById('formalReadiness');
     if (readinessHost && window.mazuReadiness) {
       readiness = window.mazuReadiness.create({ id:'formalReadinessCard', owner:'formal', getPosition:() => lastError ? null : state()?.lastPosition, getRules:() => state()?.rules, isActive:() => Boolean(state()?.touring) });
@@ -248,12 +279,15 @@
   });
   window.addEventListener('mazu-photo-reload', () => refreshPersonalPhoto(true));
   window.addEventListener('pageshow', event => { if (event.persisted) refreshPersonalPhoto(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && personalView && !personalView.ready) refreshPersonalPhoto(true);
+  });
   window.addEventListener('resize', () => {
     if (personalView) applyCrop(personalView.image, personalTransform, personalView.image.parentElement.classList.contains('has-personal'));
   });
   window.addEventListener('pagehide', () => { photoReadVersion++; renderedRevision=undefined; personalView?.clear(); });
   document.addEventListener('click', async event => {
-    if (event.target.closest('[data-assistant-photo-retry]')) { refreshPersonalPhoto(); return; }
+    if (event.target.closest('[data-assistant-photo-retry]')) { refreshPersonalPhoto(true); return; }
     if (event.target.closest('[data-assistant-photo-adjust]')) { await openPhotoEditor(); return; }
     if (event.target.closest('[data-assistant-start]')) {
       if (startPending || state()?.touring) return;

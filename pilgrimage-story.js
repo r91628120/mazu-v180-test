@@ -40,6 +40,8 @@
   let homeRefreshPending = false;
   let selectionVersion = 0;
   const photoRetries = {};
+  let protectionState;
+  let protectionCheck = 0;
   let mainStatus = '';
   const pointers = new Map();
   let dragStart = null;
@@ -92,7 +94,7 @@
     });
   }
 
-  function renderStory() {
+  function renderStory({side: savedSide, operation} = {}) {
     const root = storyRoot();
     if (!root) return;
     const rendering = Object.keys(SIDES).map(side => {
@@ -105,6 +107,8 @@
       const image = $("[data-story-photo=" + side + "]", root);
       if (!image) return;
       const view = photoViews[side] ||= window.mazuPhotoView.create(image, {
+        area:side,
+        measure:photo=>Object.fromEntries(['x','y','scale'].map(key=>[key,parseFloat(photo.style.getPropertyValue('--story-'+key))])),
         read: async () => (await window.mazuJourneys.getHomeStory())?.[side],
         paint: (photo, entry) => {
           photo.hidden = photo.parentElement.hidden = !entry?.photo;
@@ -113,16 +117,16 @@
           if (photoRetries[side]) {
             delete photoRetries[side];
             if (!Object.values(photoRetries).some(Boolean) && mainStatus.startsWith('照片暫時無法')) updateMainStatus('');
-            showPhotoProtection().catch(()=>{});
+            paintPhotoProtection();
           }
         },
         failed: () => {
           photoRetries[side] = true;
           updateMainStatus('照片暫時無法讀取，原資料仍保留，可重新載入照片。');
-          showPhotoProtection().catch(()=>{});
+          paintPhotoProtection();
         }
       });
-      return view.show(story?.[side]);
+      return view.show(story?.[side],side===savedSide ? {operation} : {});
     });
     renderSummary();
     renderAnnualControls();
@@ -148,11 +152,45 @@
     manual.disabled=annualBusy || annualClockPending;
   }
 
-  async function showPhotoProtection() {
-    const root=storyRoot();if(!root)return;
+  function paintPhotoProtection() {
+    const root=storyRoot();
+    if (!root) return;
     let notice=$('[data-photo-protection]',root);
-    if(!notice){notice=document.createElement('div');notice.dataset.photoProtection='';notice.setAttribute('role','status');notice.style.cssText='margin:12px 0;padding:14px;border:1px solid #d5ad60;border-radius:12px;background:#fcf3e1;line-height:1.6';notice.hidden=true;notice.innerHTML='<p data-photo-protection-text></p><button type="button" data-photo-reload style="min-height:44px">重新載入照片</button>';$('#pilgrimageStoryStatus',root)?.after(notice);notice.querySelector('[data-photo-reload]').addEventListener('click',async()=>{try{await loadYear(storyYear);window.dispatchEvent(new Event('mazu-photo-reload'));await showPhotoProtection();}catch{updateMainStatus('照片暫時無法讀取，原資料仍保留。')}})}
-    try{const result=await window.mazuJourneys.inspectPhotoProtection();notice.hidden=!result.pending&&!Object.values(photoRetries).some(Boolean);if(result.pending)notice.querySelector('[data-photo-protection-text]').textContent='上次照片儲存尚未確認完成，請保留目前資料，勿清除網站資料；可建立含保護照片的備份，還原暫時停止，請尋求協助。';else if(!notice.hidden)notice.querySelector('[data-photo-protection-text]').textContent='照片暫時無法讀取，原資料仍保留，可重新載入照片。'}catch{notice.hidden=false;notice.querySelector('[data-photo-protection-text]').textContent='目前無法確認照片儲存狀態，請保留網站資料並尋求協助。'}
+    if (!notice) {
+      notice=document.createElement('div');
+      notice.dataset.photoProtection='';
+      notice.setAttribute('role','status');
+      notice.style.cssText='margin:12px 0;padding:14px;border:1px solid #d5ad60;border-radius:12px;background:#fcf3e1;line-height:1.6';
+      notice.innerHTML='<p data-photo-protection-text></p><button type="button" data-photo-reload style="min-height:44px">重新載入照片</button>';
+      $('#pilgrimageStoryStatus',root)?.after(notice);
+      $('[data-photo-reload]',notice).addEventListener('click',async()=>{
+        try {
+          await loadYear(storyYear);
+          window.dispatchEvent(new Event('mazu-photo-reload'));
+        } catch { updateMainStatus('照片暫時無法讀取，原資料仍保留。'); }
+      });
+    }
+    const displayFailed=Object.values(photoRetries).some(Boolean);
+    notice.hidden=!protectionState && !displayFailed;
+    $('[data-photo-reload]',notice).hidden=!displayFailed;
+    $('[data-photo-protection-text]',notice).textContent=protectionState==='pending'
+      ? '上次照片儲存尚未確認完成，請保留目前資料，勿清除網站資料；可建立含保護照片的備份，還原暫時停止，請尋求協助。'
+      : protectionState==='unknown'
+        ? '目前無法確認照片儲存狀態，請保留網站資料並尋求協助。'
+        : displayFailed ? '照片暫時無法讀取，原資料仍保留，可重新載入照片。' : '';
+  }
+
+  async function showPhotoProtection() {
+    const check=++protectionCheck;
+    try {
+      const result=await window.mazuJourneys.inspectPhotoProtection();
+      if (check!==protectionCheck) return;
+      protectionState=result.pending ? 'pending' : null;
+    } catch {
+      if (check!==protectionCheck) return;
+      protectionState='unknown';
+    }
+    paintPhotoProtection();
   }
   async function loadYear(year, {ifChanged = false} = {}) {
     const version=++annualLoadVersion;
@@ -250,6 +288,7 @@
       previewBlob = active.photo;
       active.photoError = true;
       previewView ||= window.mazuPhotoView.create(image, {
+        area:active.side+'-editor',
         read: async () => {
           if (active.photoSelected) return active;
           const saved = await window.mazuJourneys.getHomeStory();
@@ -523,14 +562,19 @@
       transform: { ...draft.transform },
       updatedAt: new Date().toISOString()
     };
+    const side=draft.side;
+    const operation=window.mazuPhotoView.begin(side,snapshot.transform);
     try {
-      const committed = await window.mazuJourneys.saveHomeStorySide(draft.side, snapshot, draft.revision);
+      const committed = await window.mazuJourneys.saveHomeStorySide(side, snapshot, draft.revision,{area:side,operation});
+      window.mazuPhotoView.record(side,'save-verified',{operation,expected:committed[side].transform});
       annualLoadVersion++;
       story = committed;
       mainStatus = sideConfig(draft.side).saved;
-      await renderStory();
+      await renderStory({side,operation});
       dialog.close();
+      showPhotoProtection().catch(()=>{});
     } catch (error) {
+      window.mazuPhotoView.record(side,'save-rejected',{operation,error});
       if (!draft) return;
       draft.busy = false;
       updateEditorPreview();
